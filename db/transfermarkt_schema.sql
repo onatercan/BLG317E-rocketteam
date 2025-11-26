@@ -2,6 +2,20 @@ CREATE DATABASE IF NOT EXISTS TRANSFERMARKT;
 USE TRANSFERMARKT;
 
 --CREATE Clubs
+CREATE TABLE Clubs (
+	club_id INT PRIMARY KEY,
+    club_code VARCHAR(100),
+    name VARCHAR(255) NOT NULL,
+    squad_size INT DEFAULT 0,
+    average_age FLOAT,
+    stadium_name VARCHAR(255),
+    stadium_seats INT,
+    url VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+
+    
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 
 CREATE TABLE Players (
     player_id INT PRIMARY KEY AUTO_INCREMENT,
