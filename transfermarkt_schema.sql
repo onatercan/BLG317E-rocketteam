@@ -18,12 +18,12 @@ CREATE TABLE Games (
     attendance INT,
     competition_name VARCHAR(100),
     
-    CONSTRAINT games_home_club FOREIGN KEY (home_club_id) 
+    CONSTRAINT fk_games_home_club FOREIGN KEY (home_club_id) 
     REFERENCES Clubs(club_id)
     ON DELETE CASCADE 
     ON UPDATE CASCADE,
     
-    CONSTRAINT games_away_club FOREIGN KEY (away_club_id) 
+    CONSTRAINT fk_games_away_club FOREIGN KEY (away_club_id) 
     REFERENCES Clubs(club_id)
     ON DELETE CASCADE 
     ON UPDATE CASCADE
