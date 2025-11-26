@@ -19,7 +19,3 @@ def manage_players_page():
 @bp.route("/manage_games")
 def manage_games_page():
     return render_template("games.html")
-
-@bp.route("/manage_transfers")
-def manage_transfers_page():
-    return render_template("transfers.html")
