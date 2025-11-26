@@ -4,7 +4,7 @@ USE TRANSFERMARKT;
 --CREATE Clubs
 
 CREATE TABLE Players (
-    player_id INT PRIMARY KEY,
+    player_id INT PRIMARY KEY AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     current_club_id INT,
     last_season INT,
