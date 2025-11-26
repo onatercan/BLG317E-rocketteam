@@ -3,7 +3,24 @@ USE TRANSFERMARKT;
 
 --CREATE Clubs
 
---CREATE Player
+CREATE TABLE Players (
+    player_id INT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    current_club_id INT,
+    last_season INT,
+    country_of_citizenship VARCHAR(50),
+    date_of_birth DATE,
+    position VARCHAR(50),
+    sub_position VARCHAR(50),
+    foot VARCHAR(10),
+    market_value FLOAT,
+    image_url VARCHAR(500),
+
+    CONSTRAINT fk_players_current_club FOREIGN KEY (current_club_id)
+        REFERENCES Clubs(club_id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
 CREATE TABLE Games (
@@ -61,5 +78,6 @@ CREATE TABLE Transfers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 -- Sets engine to InnoDB for Foreign Key support 
 -- charset to utf8mb4 for special characters.
+
 
 
