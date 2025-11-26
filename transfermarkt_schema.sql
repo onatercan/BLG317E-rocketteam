@@ -23,6 +23,14 @@ CREATE TABLE Players (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
+CREATE TABLE Competitions (
+    competition_id VARCHAR(10) PRIMARY KEY,
+    competition_name VARCHAR(20),
+    competition_sub_type VARCHAR(20),
+    competition_type VARCHAR(20),
+    country_name VARCHAR(10)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE Games (
     game_id INT PRIMARY KEY,
     home_club_id INT,
@@ -33,8 +41,13 @@ CREATE TABLE Games (
     away_club_goals INT,
     stadium VARCHAR(100),
     attendance INT,
-    competition_name VARCHAR(100),
+    competition_id VARCHAR(10),
     
+    CONSTRAINT fk_games_competition_id FOREIGN KEY (competition_id) 
+    REFERENCES Competitions(competition_id)
+    ON DELETE CASCADE 
+    ON UPDATE CASCADE,
+
     CONSTRAINT fk_games_home_club FOREIGN KEY (home_club_id) 
     REFERENCES Clubs(club_id)
     ON DELETE CASCADE 
