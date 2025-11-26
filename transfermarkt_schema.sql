@@ -35,14 +35,14 @@ CREATE TABLE Transfers (
     transfer_id INT AUTO_INCREMENT PRIMARY KEY,
     player_id INT,
 	transfer_date DATE,
-	transfer_session VARCHAR(50),
+	transfer_session VARCHAR(50) NOT NULL,
     from_club_id INT,
     to_club_id INT,
     from_club_name VARCHAR(100),  
     to_club_name VARCHAR(100),    
     transfer_fee FLOAT,
     market_value_in_eur FLOAT,
-    player_name VARCHAR(100),
+    player_name VARCHAR(100) NOT NULL,
     
     CONSTRAINT fk_transfers_player FOREIGN KEY (player_id) 
     REFERENCES Players(player_id)
@@ -61,4 +61,5 @@ CREATE TABLE Transfers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 -- Sets engine to InnoDB for Foreign Key support 
 -- charset to utf8mb4 for special characters.
+
 
