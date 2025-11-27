@@ -1,7 +1,7 @@
 CREATE DATABASE IF NOT EXISTS TRANSFERMARKT;
 USE TRANSFERMARKT;
 
---CREATE Clubs
+
 CREATE TABLE Clubs (
 	club_id INT PRIMARY KEY,
     club_code VARCHAR(100),
@@ -74,12 +74,12 @@ CREATE TABLE Games (
 
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
---CREATE Transfers
+
 CREATE TABLE Transfers (
     transfer_id INT AUTO_INCREMENT PRIMARY KEY,
     player_id INT,
 	transfer_date DATE,
-	transfer_session VARCHAR(50) NOT NULL,
+	transfer_season VARCHAR(50) NOT NULL,
     from_club_id INT,
     to_club_id INT,
     from_club_name VARCHAR(100),  
