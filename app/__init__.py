@@ -3,6 +3,7 @@ from dotenv import load_dotenv
 import os
 from .views import main
 from .views import transfers
+from .views import games
 
 load_dotenv()
 
@@ -18,5 +19,6 @@ def create_app():
 
     app.register_blueprint(main.bp)
     app.register_blueprint(transfers.transfers_bp)
+    app.register_blueprint(games.games_bp)    
 
     return app

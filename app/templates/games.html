@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Games</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+        h1 { color: #333; }
+        table { width: 90%; margin: 20px auto; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        #add-game-form { margin-bottom: 20px; }
+        #game-form input, #game-form select { margin: 5px; padding: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Manage Games</h1>
+
+    <div id="add-game-form">
+        <h2>Add a New Game</h2>
+        <form id="game-form">
+            <input type="number" id="game_id" name="game_id" placeholder="Game ID" required>
+            <input type="date" id="date" name="date" required>
+            <select id="home_club_id" name="home_club_id" required></select>
+            <select id="away_club_id" name="away_club_id" required></select>
+            <input type="number" id="home_club_goals" name="home_club_goals" placeholder="Home Goals" required>
+            <input type="number" id="away_club_goals" name="away_club_goals" placeholder="Away Goals" required>
+            <input type="number" id="season" name="season" placeholder="Season (e.g., 2023)" required>
+            <input type="text" id="stadium" name="stadium" placeholder="Stadium">
+            <input type="number" id="attendance" name="attendance" placeholder="Attendance">
+            <input type="text" id="competition_id" name="competition_id" placeholder="Competition ID" required>
+            <button type="submit">Add Game</button>
+        </form>
+    </div>
+
+    <div id="games-list">
+        <h2>List of Games</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Game ID</th>
+                    <th>Date</th>
+                    <th>Home Club</th>
+                    <th>Away Club</th>
+                    <th>Score</th>
+                    <th>Season</th>
+                    <th>Stadium</th>
+                    <th>Attendance</th>
+                    <th>Competition</th>
+                </tr>
+            </thead>
+            <tbody id="games-table-body">
+                <!-- Game data will be loaded here -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        function fetchAndDisplayGames() {
+            fetch('/api/games')
+                .then(response => response.json())
+                .then(data => {
+                    const tableBody = document.getElementById('games-table-body');
+                    tableBody.innerHTML = ''; // Clear existing data
+                    if (data.error) {
+                        tableBody.innerHTML = `<tr><td colspan="9">${data.error}</td></tr>`;
+                        return;
+                    }
+                    data.forEach(game => {
+                        const row = tableBody.insertRow();
+                        row.insertCell().textContent = game.game_id;
+                        row.insertCell().textContent = game.date;
+                        row.insertCell().textContent = game.home_club;
+                        row.insertCell().textContent = game.away_club;
+                        row.insertCell().textContent = `${game.home_club_goals}-${game.away_club_goals}`;
+                        row.insertCell().textContent = game.season;
+                        row.insertCell().textContent = game.stadium;
+                        row.insertCell().textContent = game.attendance;
+                        row.insertCell().textContent = game.competition_id;
+                    });
+                })
+                .catch(error => {
+                    console.error('Error fetching games:', error);
+                    document.getElementById('games-table-body').innerHTML = `<tr><td colspan="9">Error loading games.</td></tr>`;
+                });
+        }
+
+        function populateClubDropdowns() {
+            fetch('/api/clubs')
+                .then(response => response.json())
+                .then(clubs => {
+                    const homeClubSelect = document.getElementById('home_club_id');
+                    const awayClubSelect = document.getElementById('away_club_id');
+                    homeClubSelect.innerHTML = '<option value="">Select Home Club</option>';
+                    awayClubSelect.innerHTML = '<option value="">Select Away Club</option>';
+                    clubs.forEach(club => {
+                        homeClubSelect.innerHTML += `<option value="${club.club_id}">${club.name}</option>`;
+                        awayClubSelect.innerHTML += `<option value="${club.club_id}">${club.name}</option>`;
+                    });
+                })
+                .catch(error => console.error('Error fetching clubs:', error));
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchAndDisplayGames();
+            populateClubDropdowns();
+
+            document.getElementById('game-form').addEventListener('submit', function(event) {
+                event.preventDefault();
+
+                const gameData = {
+                    game_id: document.getElementById('game_id').value,
+                    date: document.getElementById('date').value,
+                    home_club_id: document.getElementById('home_club_id').value,
+                    away_club_id: document.getElementById('away_club_id').value,
+                    home_club_goals: document.getElementById('home_club_goals').value,
+                    away_club_goals: document.getElementById('away_club_goals').value,
+                    season: document.getElementById('season').value,
+                    stadium: document.getElementById('stadium').value,
+                    attendance: document.getElementById('attendance').value,
+                    competition_id: document.getElementById('competition_id').value,
+                };
+
+                fetch('/api/games/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(gameData),
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        fetchAndDisplayGames(); // Refresh the list
+                        document.getElementById('game-form').reset();
+                    } else {
+                        alert('Error adding game: ' + (data.error || 'Unknown error'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding game:', error);
+                    alert('Error adding game.');
+                });
+            });
+        });
+    </script>
+</body>
+</html>

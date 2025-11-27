@@ -15,7 +15,3 @@ def manage_clups_page():
 @bp.route("/manage_players")
 def manage_players_page():
     return render_template("players.html")
-
-@bp.route("/manage_games")
-def manage_games_page():
-    return render_template("games.html")
