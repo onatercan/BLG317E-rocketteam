@@ -1,1 +1,141 @@
-selam   
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Clubs</title>
+    <style>
+
+        body { font-family: sans-serif; text-align: center; margin-top: 50px; }
+        h1 { color: #333; }
+        table { width: 95%; margin: 20px auto; border-collapse: collapse; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        #add-club-form { margin-bottom: 20px; }
+        #club-form input, #club-form select { margin: 5px; padding: 5px; width: 150px; }
+        /* URL sütunu taşmasın diye biraz stil ayarı */
+        td a { text-decoration: none; color: blue; }
+        td a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <h1>Manage Clubs</h1>
+
+    <div id="add-club-form">
+        <h2>Add a New Club</h2>
+        <form id="club-form">
+            <input type="number" id="club_id" name="club_id" placeholder="Club ID" required>
+            <input type="text" id="club_code" name="club_code" placeholder="Club Code (e.g. galatasaray)">
+            <input type="text" id="name" name="name" placeholder="Club Name" required>
+            <input type="number" id="squad_size" name="squad_size" placeholder="Squad Size">
+            <input type="number" step="0.1" id="average_age" name="average_age" placeholder="Avg Age (e.g. 25.4)">
+            <input type="text" id="stadium_name" name="stadium_name" placeholder="Stadium Name">
+            <input type="number" id="stadium_seats" name="stadium_seats" placeholder="Stadium Seats">
+            <input type="url" id="url" name="url" placeholder="Transfermarkt URL">
+            <button type="submit">Add Club</button>
+        </form>
+    </div>
+
+    <div id="clubs-list">
+        <h2>List of Clubs</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Squad Size</th>
+                    <th>Avg Age</th>
+                    <th>Stadium</th>
+                    <th>Seats</th>
+                    <th>URL</th>
+                </tr>
+            </thead>
+            <tbody id="clubs-table-body">
+                </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Kulüpleri Listeleme Fonksiyonu
+        function fetchAndDisplayClubs() {
+            // clubs.py dosyasında tanımladığımız GET endpoint'i
+            fetch('/api/clubs_list')
+                .then(response => response.json())
+                .then(data => {
+                    const tableBody = document.getElementById('clubs-table-body');
+                    tableBody.innerHTML = ''; // Temizle
+
+                    if (data.error) {
+                        tableBody.innerHTML = `<tr><td colspan="8">${data.error}</td></tr>`;
+                        return;
+                    }
+
+                    data.forEach(club => {
+                        const row = tableBody.insertRow();
+                        row.insertCell().textContent = club.club_id;
+                        row.insertCell().textContent = club.club_code || '-';
+                        row.insertCell().textContent = club.name;
+                        row.insertCell().textContent = club.squad_size;
+                        row.insertCell().textContent = club.average_age;
+                        row.insertCell().textContent = club.stadium_name || '-';
+                        row.insertCell().textContent = club.stadium_seats || '-';
+
+                        // URL'i tıklanabilir link yapalım
+                        const urlCell = row.insertCell();
+                        if (club.url) {
+                            urlCell.innerHTML = `<a href="${club.url}" target="_blank">Link</a>`;
+                        } else {
+                            urlCell.textContent = '-';
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error fetching clubs:', error);
+                    document.getElementById('clubs-table-body').innerHTML = `<tr><td colspan="8">Error loading clubs.</td></tr>`;
+                });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Sayfa yüklenince listeyi getir
+            fetchAndDisplayClubs();
+
+            // Form Submit İşlemi
+            document.getElementById('club-form').addEventListener('submit', function(event) {
+                event.preventDefault();
+
+                const clubData = {
+                    club_id: document.getElementById('club_id').value,
+                    club_code: document.getElementById('club_code').value,
+                    name: document.getElementById('name').value,
+                    squad_size: document.getElementById('squad_size').value,
+                    average_age: document.getElementById('average_age').value,
+                    stadium_name: document.getElementById('stadium_name').value,
+                    stadium_seats: document.getElementById('stadium_seats').value,
+                    url: document.getElementById('url').value
+                };
+
+                // clubs.py dosyasında tanımladığımız POST endpoint'i
+                fetch('/api/clubs/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(clubData),
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        fetchAndDisplayClubs(); // Listeyi yenile
+                        document.getElementById('club-form').reset(); // Formu temizle
+                    } else {
+                        alert('Error adding club: ' + (data.error || 'Unknown error'));
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding club:', error);
+                    alert('Error adding club.');
+                });
+            });
+        });
+    </script>
+</body>
+</html>
