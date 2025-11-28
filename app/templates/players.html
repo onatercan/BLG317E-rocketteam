@@ -120,10 +120,8 @@
                                 <input type="text" class="form-control" id="name" name="name" placeholder="Enter player name" required>
                             </div>
                             <div class="col-md-6 mb-3">
-                                <label for="current_club_id" class="form-label">Current Club</label>
-                                <select class="form-select" id="current_club_id" name="current_club_id">
-                                    <option value="">Select Club (Optional)</option>
-                                </select>
+                                <label for="current_club_id" class="form-label">Current Club ID</label>
+                                <input type="number" class="form-control" id="current_club_id" name="current_club_id" placeholder="Enter Club ID (Optional)">
                             </div>
                         </div>
                         <div class="row">
@@ -304,19 +302,6 @@
                 });
         }
 
-        function populateClubDropdown() {
-            fetch('/players/api/clubs')
-                .then(response => response.json())
-                .then(clubs => {
-                    const clubSelect = document.getElementById('current_club_id');
-                    clubSelect.innerHTML = '<option value="">Select Club (Optional)</option>';
-                    clubs.forEach(club => {
-                        clubSelect.innerHTML += `<option value="${club.club_id}">${club.name}</option>`;
-                    });
-                })
-                .catch(error => console.error('Error fetching clubs:', error));
-        }
-
         function populateSeasonDropdown() {
             const seasonSelect = document.getElementById('last_season');
             const currentYear = new Date().getFullYear();
@@ -333,7 +318,6 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             fetchAndDisplayPlayers();
-            populateClubDropdown();
             populateSeasonDropdown();
 
             document.getElementById('player-form').addEventListener('submit', function(event) {
