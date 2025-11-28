@@ -4,7 +4,7 @@ from mysql.connector import Error
 
 games_bp = Blueprint('games', __name__)
 
-@games_bp.route("/manage_games")
+@games_bp.route("/games")
 def manage_games_page():
     return render_template("games.html")
 
