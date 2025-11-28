@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Players | Transfermarkt</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f4f6f9;  
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .content-card {
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1); 
+            padding: 25px;
+            margin-top: 20px;
+        }
+
+        .nav-home {
+            text-decoration: none;
+            color: #495057;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: color 0.3s;
+        }
+        .nav-home:hover {
+            color: #0d6efd; 
+        }
+
+        thead th {
+            background-color: #212529 !important;
+            color: white !important;
+        }
+
+        #add-player-form {
+            margin-bottom: 30px;
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        .form-label {
+            font-weight: 500;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+
+        .btn-submit {
+            background-color: #28a745;
+            border-color: #28a745;
+            font-weight: 500;
+            padding: 10px 25px;
+        }
+        .btn-submit:hover {
+            background-color: #218838;
+            border-color: #1e7e34;
+        }
+
+        .table tbody tr {
+            transition: background-color 0.2s;
+        }
+        .table tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+
+        .badge-position {
+            font-size: 0.85em;
+            padding: 5px 10px;
+        }
+
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container py-4">
+        
+        <div class="mb-3">
+            <a href="/" class="nav-home">
+                <i class="fas fa-arrow-left"></i> Return to Home
+            </a>
+        </div>
+
+        <!-- Alert Messages -->
+        <div id="alert-container"></div>
+
+        <div class="content-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="m-0 text-dark">
+                    <i class="fas fa-users text-primary me-2"></i>Manage Players
+                </h2>
+                <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#add-player-form" aria-expanded="false">
+                    <i class="fas fa-plus-circle me-2"></i>Add New Player
+                </button>
+            </div>
+
+            <!-- Add Player Form (Collapsible) -->
+            <div class="collapse" id="add-player-form">
+                <div class="card card-body mb-4" style="background-color: #f8f9fa; border: 1px solid #dee2e6;">
+                    <h4 class="mb-3">
+                        <i class="fas fa-user-plus text-primary me-2"></i>Add a New Player
+                    </h4>
+                    <form id="player-form">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="name" class="form-label">Player Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="name" name="name" placeholder="Enter player name" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="current_club_id" class="form-label">Current Club ID</label>
+                                <input type="number" class="form-control" id="current_club_id" name="current_club_id" placeholder="Enter Club ID (Optional)">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="position" class="form-label">Position</label>
+                                <input type="text" class="form-control" id="position" name="position" placeholder="e.g., Forward, Midfielder">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="sub_position" class="form-label">Sub Position</label>
+                                <input type="text" class="form-control" id="sub_position" name="sub_position" placeholder="e.g., Left Winger">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foot" class="form-label">Preferred Foot</label>
+                                <select class="form-select" id="foot" name="foot">
+                                    <option value="">Select Foot</option>
+                                    <option value="Left">Left</option>
+                                    <option value="Right">Right</option>
+                                    <option value="Both">Both</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="country_of_citizenship" class="form-label">Country</label>
+                                <input type="text" class="form-control" id="country_of_citizenship" name="country_of_citizenship" placeholder="e.g., Brazil, Spain">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="date_of_birth" class="form-label">Date of Birth</label>
+                                <input type="date" class="form-control" id="date_of_birth" name="date_of_birth">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="last_season" class="form-label">Last Season</label>
+                                <select class="form-select" id="last_season" name="last_season">
+                                    <option value="">Select Season (Optional)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="market_value" class="form-label">Market Value (€)</label>
+                                <input type="number" step="0.01" class="form-control" id="market_value" name="market_value" placeholder="e.g., 5000000">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="image_url" class="form-label">Image URL</label>
+                                <input type="url" class="form-control" id="image_url" name="image_url" placeholder="https://...">
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <button type="submit" class="btn btn-submit text-white">
+                                <i class="fas fa-save me-2"></i>Add Player
+                            </button>
+                            <button type="reset" class="btn btn-secondary ms-2">
+                                <i class="fas fa-redo me-2"></i>Reset
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <hr class="my-4">
+
+            <!-- Players List -->
+            <div id="players-list">
+                <h3 class="mb-3">
+                    <i class="fas fa-list text-primary me-2"></i>List of Players
+                </h3>
+                
+                <!-- Loading Spinner -->
+                <div class="loading-spinner" id="loading-spinner">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading players...</p>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>Club</th>
+                                <th>Position</th>
+                                <th>Country</th>
+                                <th>Date of Birth</th>
+                                <th class="text-end">Market Value (€)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="players-table-body">
+                            <!-- Player data will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Show alert function
+        function showAlert(message, type = 'success') {
+            const alertContainer = document.getElementById('alert-container');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+            alertDiv.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            alertContainer.appendChild(alertDiv);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                alertDiv.remove();
+            }, 5000);
+        }
+
+        // Format date function
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function fetchAndDisplayPlayers() {
+            const loadingSpinner = document.getElementById('loading-spinner');
+            loadingSpinner.style.display = 'block';
+            
+            fetch('/players/api/players')
+                .then(response => response.json())
+                .then(data => {
+                    loadingSpinner.style.display = 'none';
+                    const tableBody = document.getElementById('players-table-body');
+                    tableBody.innerHTML = '';
+                    
+                    if (data.error) {
+                        tableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${data.error}</td></tr>`;
+                        return;
+                    }
+                    if (data.length === 0) {
+                        tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-5 text-muted">
+                            <i class="fas fa-folder-open fa-2x mb-3"></i><br>No players found in database.
+                        </td></tr>`;
+                        return;
+                    }
+                    
+                    data.forEach(player => {
+                        const row = tableBody.insertRow();
+                        row.insertCell().innerHTML = `<span class="badge bg-light text-dark border">${player.player_id}</span>`;
+                        row.insertCell().innerHTML = `<span class="fw-bold text-primary">${player.name}</span>`;
+                        row.insertCell().textContent = player.club_name || '-';
+                        
+                        const positionCell = row.insertCell();
+                        if (player.position) {
+                            positionCell.innerHTML = `<span class="badge bg-info badge-position">${player.position}</span>`;
+                            if (player.sub_position) {
+                                positionCell.innerHTML += ` <small class="text-muted">(${player.sub_position})</small>`;
+                            }
+                        } else {
+                            positionCell.innerHTML = '<span class="text-muted">-</span>';
+                        }
+                        
+                        row.insertCell().textContent = player.country_of_citizenship || '-';
+                        row.insertCell().textContent = formatDate(player.date_of_birth);
+                        
+                        const valueCell = row.insertCell();
+                        valueCell.className = 'text-end fw-bold text-success';
+                        if (player.market_value) {
+                            valueCell.textContent = '€' + new Intl.NumberFormat().format(player.market_value);
+                        } else {
+                            valueCell.innerHTML = '<span class="text-muted small fw-normal">-</span>';
+                        }
+                    });
+                })
+                .catch(error => {
+                    loadingSpinner.style.display = 'none';
+                    console.error('Error fetching players:', error);
+                    document.getElementById('players-table-body').innerHTML = 
+                        '<tr><td colspan="7" class="text-center text-danger">Error loading players. Please try again.</td></tr>';
+                });
+        }
+
+        function populateSeasonDropdown() {
+            const seasonSelect = document.getElementById('last_season');
+            const currentYear = new Date().getFullYear();
+            const startYear = currentYear; // 2024 (veya mevcut yıl)
+            const endYear = 1990; // Minimum year
+            
+            for (let year = startYear; year >= endYear; year--) {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year;
+                seasonSelect.appendChild(option);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            fetchAndDisplayPlayers();
+            populateSeasonDropdown();
+
+            document.getElementById('player-form').addEventListener('submit', function(event) {
+                event.preventDefault();
+
+                const playerData = {
+                    name: document.getElementById('name').value,
+                    current_club_id: document.getElementById('current_club_id').value,
+                    position: document.getElementById('position').value,
+                    sub_position: document.getElementById('sub_position').value,
+                    foot: document.getElementById('foot').value,
+                    country_of_citizenship: document.getElementById('country_of_citizenship').value,
+                    date_of_birth: document.getElementById('date_of_birth').value,
+                    last_season: document.getElementById('last_season').value,
+                    market_value: document.getElementById('market_value').value,
+                    image_url: document.getElementById('image_url').value,
+                };
+
+                fetch('/players/api/players/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(playerData),
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        fetchAndDisplayPlayers();
+                        document.getElementById('player-form').reset();
+                        // Collapse the form
+                        const formCollapse = bootstrap.Collapse.getInstance(document.getElementById('add-player-form'));
+                        if (formCollapse) {
+                            formCollapse.hide();
+                        }
+                        showAlert('<i class="fas fa-check-circle me-2"></i>Player added successfully!', 'success');
+                    } else {
+                        showAlert('<i class="fas fa-exclamation-circle me-2"></i>Error: ' + (data.error || 'Unknown error'), 'danger');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error adding player:', error);
+                    showAlert('<i class="fas fa-exclamation-circle me-2"></i>Error adding player. Please try again.', 'danger');
+                });
+            });
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -12,6 +12,3 @@ def home():
 def manage_clups_page():
     return render_template("clups.html")
 
-@bp.route("/manage_players")
-def manage_players_page():
-    return render_template("players.html")
