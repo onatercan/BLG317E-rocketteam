@@ -12,6 +12,28 @@
         th { background-color: #f2f2f2; }
         #add-game-form { margin-bottom: 20px; }
         #game-form input, #game-form select { margin: 5px; padding: 5px; }
+
+        .searchable-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+        .searchable-dropdown-results {
+            display: none;
+            position: absolute;
+            border: 1px solid #ddd;
+            max-height: 150px;
+            overflow-y: auto;
+            z-index: 1000;
+            background-color: white;
+            width: 100%;
+        }
+        .searchable-dropdown-results div {
+            padding: 8px;
+            cursor: pointer;
+        }
+        .searchable-dropdown-results div:hover {
+            background-color: #f1f1f1;
+        }
     </style>
 </head>
 <body>
@@ -22,8 +44,19 @@
         <form id="game-form">
             <input type="number" id="game_id" name="game_id" placeholder="Game ID" required>
             <input type="date" id="date" name="date" required>
-            <select id="home_club_id" name="home_club_id" required></select>
-            <select id="away_club_id" name="away_club_id" required></select>
+            
+            <div class="searchable-dropdown">
+                <input type="text" id="home_club_search" placeholder="Search Home Club" required>
+                <div id="home_club_results" class="searchable-dropdown-results"></div>
+                <input type="hidden" id="home_club_id" name="home_club_id">
+            </div>
+            
+            <div class="searchable-dropdown">
+                <input type="text" id="away_club_search" placeholder="Search Away Club" required>
+                <div id="away_club_results" class="searchable-dropdown-results"></div>
+                <input type="hidden" id="away_club_id" name="away_club_id">
+            </div>
+
             <input type="number" id="home_club_goals" name="home_club_goals" placeholder="Home Goals" required>
             <input type="number" id="away_club_goals" name="away_club_goals" placeholder="Away Goals" required>
             <input type="number" id="season" name="season" placeholder="Season (e.g., 2023)" required>
@@ -51,18 +84,20 @@
                 </tr>
             </thead>
             <tbody id="games-table-body">
-                <!-- Game data will be loaded here -->
+                <!-- Game data -->
             </tbody>
         </table>
     </div>
 
     <script>
+        let allClubs = [];
+
         function fetchAndDisplayGames() {
             fetch('/api/games')
                 .then(response => response.json())
                 .then(data => {
                     const tableBody = document.getElementById('games-table-body');
-                    tableBody.innerHTML = ''; // Clear existing data
+                    tableBody.innerHTML = '';
                     if (data.error) {
                         tableBody.innerHTML = `<tr><td colspan="9">${data.error}</td></tr>`;
                         return;
@@ -86,25 +121,57 @@
                 });
         }
 
-        function populateClubDropdowns() {
+        function createSearchableDropdown(searchInputId, resultsId, hiddenInputId) {
+            const searchInput = document.getElementById(searchInputId);
+            const resultsDiv = document.getElementById(resultsId);
+            const hiddenInput = document.getElementById(hiddenInputId);
+
+            searchInput.addEventListener('input', function() {
+                const filter = searchInput.value.toLowerCase();
+                resultsDiv.innerHTML = '';
+                if (filter.length > 0) {
+                    const filteredClubs = allClubs.filter(club => club.name.toLowerCase().includes(filter));
+                    if (filteredClubs.length) {
+                        resultsDiv.style.display = 'block';
+                        filteredClubs.forEach(club => {
+                            const div = document.createElement('div');
+                            div.textContent = club.name;
+                            div.addEventListener('click', function() {
+                                searchInput.value = club.name;
+                                hiddenInput.value = club.club_id;
+                                resultsDiv.style.display = 'none';
+                            });
+                            resultsDiv.appendChild(div);
+                        });
+                    } else {
+                        resultsDiv.style.display = 'none';
+                    }
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.searchable-dropdown')) {
+                    resultsDiv.style.display = 'none';
+                }
+            });
+        }
+
+        function initializeClubSelectors() {
             fetch('/api/clubs')
                 .then(response => response.json())
                 .then(clubs => {
-                    const homeClubSelect = document.getElementById('home_club_id');
-                    const awayClubSelect = document.getElementById('away_club_id');
-                    homeClubSelect.innerHTML = '<option value="">Select Home Club</option>';
-                    awayClubSelect.innerHTML = '<option value="">Select Away Club</option>';
-                    clubs.forEach(club => {
-                        homeClubSelect.innerHTML += `<option value="${club.club_id}">${club.name}</option>`;
-                        awayClubSelect.innerHTML += `<option value="${club.club_id}">${club.name}</option>`;
-                    });
+                    allClubs = clubs;
+                    createSearchableDropdown('home_club_search', 'home_club_results', 'home_club_id');
+                    createSearchableDropdown('away_club_search', 'away_club_results', 'away_club_id');
                 })
                 .catch(error => console.error('Error fetching clubs:', error));
         }
 
         document.addEventListener('DOMContentLoaded', function() {
             fetchAndDisplayGames();
-            populateClubDropdowns();
+            initializeClubSelectors();
 
             document.getElementById('game-form').addEventListener('submit', function(event) {
                 event.preventDefault();
@@ -130,8 +197,11 @@
                 .then(response => response.json())
                 .then(data => {
                     if (data.success) {
-                        fetchAndDisplayGames(); // Refresh the list
+                        fetchAndDisplayGames();
                         document.getElementById('game-form').reset();
+                        document.getElementById('home_club_id').value = '';
+                        document.getElementById('away_club_id').value = '';
+
                     } else {
                         alert('Error adding game: ' + (data.error || 'Unknown error'));
                     }
