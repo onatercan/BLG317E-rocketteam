@@ -4,214 +4,418 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manage Games</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css"/>
     <style>
-        body { font-family: sans-serif; text-align: center; margin-top: 50px; }
-        h1 { color: #333; }
-        table { width: 90%; margin: 20px auto; border-collapse: collapse; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background-color: #f2f2f2; }
-        #add-game-form { margin-bottom: 20px; }
-        #game-form input, #game-form select { margin: 5px; padding: 5px; }
-
-        .searchable-dropdown {
-            position: relative;
-            display: inline-block;
+        body {
+            background-color: #f4f6f9;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         }
-        .searchable-dropdown-results {
-            display: none;
-            position: absolute;
-            border: 1px solid #ddd;
-            max-height: 150px;
-            overflow-y: auto;
-            z-index: 1000;
+        .content-card {
             background-color: white;
-            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            padding: 25px;
+            margin-top: 20px;
         }
-        .searchable-dropdown-results div {
-            padding: 8px;
-            cursor: pointer;
+        .nav-home {
+            text-decoration: none;
+            color: #495057;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: color 0.3s;
         }
-        .searchable-dropdown-results div:hover {
-            background-color: #f1f1f1;
+        .nav-home:hover {
+            color: #0d6efd;
+        }
+        thead th {
+            background-color: #212529 !important;
+            color: white !important;
+        }
+        .choices__inner {
+            background-color: #fff;
+            border: 1px solid #ced4da;
+            min-height: 38px;
+            border-radius: 0.25rem;
+        }
+        .choices[data-type*="select-one"] .choices__inner {
+            padding-bottom: 0;
         }
     </style>
 </head>
 <body>
-    <h1>Manage Games</h1>
 
-    <div id="add-game-form">
-        <h2>Add a New Game</h2>
-        <form id="game-form">
-            <input type="number" id="game_id" name="game_id" placeholder="Game ID" required>
-            <input type="date" id="date" name="date" required>
-            
-            <div class="searchable-dropdown">
-                <input type="text" id="home_club_search" placeholder="Search Home Club" required>
-                <div id="home_club_results" class="searchable-dropdown-results"></div>
-                <input type="hidden" id="home_club_id" name="home_club_id">
-            </div>
-            
-            <div class="searchable-dropdown">
-                <input type="text" id="away_club_search" placeholder="Search Away Club" required>
-                <div id="away_club_results" class="searchable-dropdown-results"></div>
-                <input type="hidden" id="away_club_id" name="away_club_id">
-            </div>
+    <div class="container py-4">
+        <div class="mb-3">
+            <a href="/" class="nav-home">
+                <i class="fas fa-arrow-left"></i> Return to Home
+            </a>
+        </div>
+        <div class="container py-4">
+            <!-- Alert Messages -->
+            <div id="alert-container"></div>
 
-            <input type="number" id="home_club_goals" name="home_club_goals" placeholder="Home Goals" required>
-            <input type="number" id="away_club_goals" name="away_club_goals" placeholder="Away Goals" required>
-            <input type="number" id="season" name="season" placeholder="Season (e.g., 2023)" required>
-            <input type="text" id="stadium" name="stadium" placeholder="Stadium">
-            <input type="number" id="attendance" name="attendance" placeholder="Attendance">
-            <input type="text" id="competition_id" name="competition_id" placeholder="Competition ID" required>
-            <button type="submit">Add Game</button>
-        </form>
+            <div class="content-card">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="m-0 text-dark">
+                        <i class="fas fa-futbol text-primary me-2"></i>Manage Games
+                    </h2>
+                    <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#add-game-form-container" aria-expanded="false">
+                        <i class="fas fa-plus-circle me-2"></i>Add New Game
+                    </button>
+                </div>
+
+                <!-- Add Game Form (Collapsible) -->
+                <div class="collapse" id="add-game-form-container">
+                    <div class="card card-body mb-4" style="background-color: #f8f9fa; border: 1px solid #dee2e6;">
+                        <h4 class="mb-3"><i class="fas fa-plus-circle text-primary me-2"></i>Add a New Game</h4>
+                        <form id="add-game-form">
+                            <!-- Form fields -->
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-date" class="form-label">Date</label>
+                                    <input type="date" class="form-control" id="add-date" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-season" class="form-label">Season</label>
+                                    <input type="number" class="form-control" id="add-season" placeholder="e.g., 2023" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-home-club" class="form-label">Home Club</label>
+                                    <select id="add-home-club" class="form-control" required></select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-away-club" class="form-label">Away Club</label>
+                                    <select id="add-away-club" class="form-control" required></select>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-home-goals" class="form-label">Home Goals</label>
+                                    <input type="number" class="form-control" id="add-home-goals" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="add-away-goals" class="form-label">Away Goals</label>
+                                    <input type="number" class="form-control" id="add-away-goals" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="add-stadium" class="form-label">Stadium</label>
+                                    <input type="text" class="form-control" id="add-stadium">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="add-attendance" class="form-label">Attendance</label>
+                                    <input type="number" class="form-control" id="add-attendance">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="add-competition" class="form-label">Competition</label>
+                                    <select id="add-competition" class="form-control" required></select>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Add Game</button>
+                        </form>
+                    </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Games List -->
+                <div id="games-list">
+                    <h3 class="mb-3"><i class="fas fa-list text-primary me-2"></i>List of Games</h3>
+                    <div class="loading-spinner" id="loading-spinner" style="display: none;">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Date</th>
+                                    <th>Home Club</th>
+                                    <th>Away Club</th>
+                                    <th>Score</th>
+                                    <th>Season</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="games-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Update Game Modal -->
+        <div class="modal fade" id="updateGameModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Update Game</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="update-game-form">
+                            <input type="hidden" id="update-game-id">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="update-date" class="form-label">Date</label>
+                                    <input type="date" class="form-control" id="update-date" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="update-season" class="form-label">Season</label>
+                                    <input type="number" class="form-control" id="update-season" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="update-home-goals" class="form-label">Home Goals</label>
+                                    <input type="number" class="form-control" id="update-home-goals" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="update-away-goals" class="form-label">Away Goals</label>
+                                    <input type="number" class="form-control" id="update-away-goals" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label for="update-stadium" class="form-label">Stadium</label>
+                                    <input type="text" class="form-control" id="update-stadium">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="update-attendance" class="form-label">Attendance</label>
+                                    <input type="number" class="form-control" id="update-attendance">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label for="update-competition" class="form-label">Competition</label>
+                                    <select id="update-competition" class="form-control" required></select>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-primary" id="save-update-btn">Save changes</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-    <div id="games-list">
-        <h2>List of Games</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Game ID</th>
-                    <th>Date</th>
-                    <th>Home Club</th>
-                    <th>Away Club</th>
-                    <th>Score</th>
-                    <th>Season</th>
-                    <th>Stadium</th>
-                    <th>Attendance</th>
-                    <th>Competition</th>
-                </tr>
-            </thead>
-            <tbody id="games-table-body">
-                <!-- Game data -->
-            </tbody>
-        </table>
-    </div>
-
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+    
     <script>
-        let allClubs = [];
-
-        function fetchAndDisplayGames() {
-            fetch('/api/games')
-                .then(response => response.json())
-                .then(data => {
-                    const tableBody = document.getElementById('games-table-body');
-                    tableBody.innerHTML = '';
-                    if (data.error) {
-                        tableBody.innerHTML = `<tr><td colspan="9">${data.error}</td></tr>`;
-                        return;
-                    }
-                    data.forEach(game => {
-                        const row = tableBody.insertRow();
-                        row.insertCell().textContent = game.game_id;
-                        row.insertCell().textContent = game.date;
-                        row.insertCell().textContent = game.home_club;
-                        row.insertCell().textContent = game.away_club;
-                        row.insertCell().textContent = `${game.home_club_goals}-${game.away_club_goals}`;
-                        row.insertCell().textContent = game.season;
-                        row.insertCell().textContent = game.stadium;
-                        row.insertCell().textContent = game.attendance;
-                        row.insertCell().textContent = game.competition_id;
-                    });
-                })
-                .catch(error => {
-                    console.error('Error fetching games:', error);
-                    document.getElementById('games-table-body').innerHTML = `<tr><td colspan="9">Error loading games.</td></tr>`;
-                });
-        }
-
-        function createSearchableDropdown(searchInputId, resultsId, hiddenInputId) {
-            const searchInput = document.getElementById(searchInputId);
-            const resultsDiv = document.getElementById(resultsId);
-            const hiddenInput = document.getElementById(hiddenInputId);
-
-            searchInput.addEventListener('input', function() {
-                const filter = searchInput.value.toLowerCase();
-                resultsDiv.innerHTML = '';
-                if (filter.length > 0) {
-                    const filteredClubs = allClubs.filter(club => club.name.toLowerCase().includes(filter));
-                    if (filteredClubs.length) {
-                        resultsDiv.style.display = 'block';
-                        filteredClubs.forEach(club => {
-                            const div = document.createElement('div');
-                            div.textContent = club.name;
-                            div.addEventListener('click', function() {
-                                searchInput.value = club.name;
-                                hiddenInput.value = club.club_id;
-                                resultsDiv.style.display = 'none';
-                            });
-                            resultsDiv.appendChild(div);
-                        });
-                    } else {
-                        resultsDiv.style.display = 'none';
-                    }
-                } else {
-                    resultsDiv.style.display = 'none';
-                }
-            });
-
-            document.addEventListener('click', function(e) {
-                if (!e.target.closest('.searchable-dropdown')) {
-                    resultsDiv.style.display = 'none';
-                }
-            });
-        }
-
-        function initializeClubSelectors() {
-            fetch('/api/clubs')
-                .then(response => response.json())
-                .then(clubs => {
-                    allClubs = clubs;
-                    createSearchableDropdown('home_club_search', 'home_club_results', 'home_club_id');
-                    createSearchableDropdown('away_club_search', 'away_club_results', 'away_club_id');
-                })
-                .catch(error => console.error('Error fetching clubs:', error));
-        }
-
         document.addEventListener('DOMContentLoaded', function() {
-            fetchAndDisplayGames();
-            initializeClubSelectors();
+            const gamesTableBody = document.getElementById('games-table-body');
+            const loadingSpinner = document.getElementById('loading-spinner');
+            const addForm = document.getElementById('add-game-form');
+            const updateForm = document.getElementById('update-game-form');
+            const updateModal = new bootstrap.Modal(document.getElementById('updateGameModal'));
+            
+            let homeClubChoice, awayClubChoice, addCompetitionChoice, updateCompetitionChoice;
 
-            document.getElementById('game-form').addEventListener('submit', function(event) {
-                event.preventDefault();
+            const choiceConfig = {
+                removeItemButton: true,
+                searchResultLimit: 100,
+            };
 
-                const gameData = {
-                    game_id: document.getElementById('game_id').value,
-                    date: document.getElementById('date').value,
-                    home_club_id: document.getElementById('home_club_id').value,
-                    away_club_id: document.getElementById('away_club_id').value,
-                    home_club_goals: document.getElementById('home_club_goals').value,
-                    away_club_goals: document.getElementById('away_club_goals').value,
-                    season: document.getElementById('season').value,
-                    stadium: document.getElementById('stadium').value,
-                    attendance: document.getElementById('attendance').value,
-                    competition_id: document.getElementById('competition_id').value,
+            function showAlert(message, type = 'success') {
+                const container = document.getElementById('alert-container');
+                const alert = document.createElement('div');
+                alert.className = `alert alert-${type} alert-dismissible fade show`;
+                alert.role = 'alert';
+                alert.innerHTML = `
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                `;
+                container.appendChild(alert);
+                setTimeout(() => alert.remove(), 5000);
+            }
+
+            function fetchAndDisplayGames() {
+                loadingSpinner.style.display = 'block';
+                gamesTableBody.innerHTML = '';
+                fetch('/api/games')
+                    .then(response => response.json())
+                    .then(games => {
+                        loadingSpinner.style.display = 'none';
+                        if (games.error) {
+                            showAlert(games.error, 'danger');
+                            return;
+                        }
+                        games.forEach(game => {
+                            const row = gamesTableBody.insertRow();
+                            row.innerHTML = `
+                                <td>${game.game_id}</td>
+                                <td>${new Date(game.date).toLocaleDateString()}</td>
+                                <td>${game.home_club}</td>
+                                <td>${game.away_club}</td>
+                                <td>${game.home_club_goals} - ${game.away_club_goals}</td>
+                                <td>${game.season}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
+                                    <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
+                                </td>
+                            `;
+                        });
+                    });
+            }
+
+            // Initialize all Choices instances
+            homeClubChoice = new Choices('#add-home-club', choiceConfig);
+            awayClubChoice = new Choices('#add-away-club', choiceConfig);
+            addCompetitionChoice = new Choices('#add-competition', choiceConfig);
+            updateCompetitionChoice = new Choices('#update-competition', choiceConfig);
+
+            // Fetch data and populate Choices
+            function populateChoices() {
+                // Fetch Clubs
+                fetch('/api/clubs')
+                    .then(response => response.json())
+                    .then(clubs => {
+                        if (clubs.error) {
+                            showAlert(clubs.error, 'danger');
+                            return;
+                        }
+                        const clubOptions = clubs.map(club => ({ value: club.club_id, label: club.name }));
+                        homeClubChoice.setChoices(clubOptions, 'value', 'label', false);
+                        awayClubChoice.setChoices(clubOptions, 'value', 'label', false);
+                    }).catch(() => showAlert('Failed to load clubs.', 'danger'));
+
+                // Fetch Competitions
+                fetch('/api/competitions')
+                    .then(response => response.json())
+                    .then(competitions => {
+                        if (competitions.error) {
+                            showAlert(competitions.error, 'danger');
+                            return;
+                        }
+                        const competitionOptions = competitions.map(comp => ({ value: comp.competition_id }));
+                        console.log(competitionOptions);
+                        addCompetitionChoice.setChoices(competitionOptions, 'value', false);
+                        updateCompetitionChoice.setChoices(competitionOptions, 'value', false);
+                    }).catch(() => showAlert('Failed to load competitions.', 'danger'));
+            }
+
+
+            addForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                const data = {
+                    date: document.getElementById('add-date').value,
+                    season: document.getElementById('add-season').value,
+                    home_club_id: homeClubChoice.getValue(true),
+                    away_club_id: awayClubChoice.getValue(true),
+                    home_club_goals: document.getElementById('add-home-goals').value,
+                    away_club_goals: document.getElementById('add-away-goals').value,
+                    stadium: document.getElementById('add-stadium').value,
+                    attendance: document.getElementById('add-attendance').value,
+                    competition_id: addCompetitionChoice.getValue(true),
                 };
 
                 fetch('/api/games/add', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(gameData),
+                    body: JSON.stringify(data)
                 })
                 .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
+                .then(result => {
+                    if (result.success) {
+                        showAlert('Game added successfully!', 'success');
+                        addForm.reset();
+                        homeClubChoice.clearStore();
+                        awayClubChoice.clearStore();
+                        addCompetitionChoice.clearStore();
+                        populateChoices();
                         fetchAndDisplayGames();
-                        document.getElementById('game-form').reset();
-                        document.getElementById('home_club_id').value = '';
-                        document.getElementById('away_club_id').value = '';
-
                     } else {
-                        alert('Error adding game: ' + (data.error || 'Unknown error'));
+                        showAlert(result.error || 'Failed to add game.', 'danger');
                     }
-                })
-                .catch(error => {
-                    console.error('Error adding game:', error);
-                    alert('Error adding game.');
                 });
             });
+
+            gamesTableBody.addEventListener('click', function(e) {
+                if (e.target.classList.contains('delete-btn')) {
+                    const gameId = e.target.dataset.id;
+                    if (confirm('Are you sure you want to delete this game?')) {
+                        fetch(`/api/games/delete/${gameId}`, { method: 'DELETE' })
+                            .then(response => response.json())
+                            .then(result => {
+                                if (result.success) {
+                                    showAlert('Game deleted successfully!', 'success');
+                                    fetchAndDisplayGames();
+                                } else {
+                                    showAlert(result.error || 'Failed to delete game.', 'danger');
+                                }
+                            });
+                    }
+                }
+
+                if (e.target.classList.contains('update-btn')) {
+                    const gameId = e.target.dataset.id;
+                    fetch(`/api/games/${gameId}`)
+                        .then(response => response.json())
+                        .then(game => {
+                            if (game.error) {
+                                showAlert(game.error, 'danger');
+                                return;
+                            }
+                            document.getElementById('update-game-id').value = game.game_id;
+                            document.getElementById('update-date').value = new Date(game.date).toISOString().split('T')[0];
+                            document.getElementById('update-season').value = game.season;
+                            document.getElementById('update-home-goals').value = game.home_club_goals;
+                            document.getElementById('update-away-goals').value = game.away_club_goals;
+                            document.getElementById('update-stadium').value = game.stadium;
+                            document.getElementById('update-attendance').value = game.attendance;
+                            
+                            updateCompetitionChoice.setChoiceByValue(game.competition_id);
+
+                            updateModal.show();
+                        });
+                }
+            });
+
+            document.getElementById('save-update-btn').addEventListener('click', function() {
+                const gameId = document.getElementById('update-game-id').value;
+                const data = {
+                    date: document.getElementById('update-date').value,
+                    season: document.getElementById('update-season').value,
+                    home_club_goals: document.getElementById('update-home-goals').value,
+                    away_club_goals: document.getElementById('update-away-goals').value,
+                    stadium: document.getElementById('update-stadium').value,
+                    attendance: document.getElementById('update-attendance').value,
+                    competition_id: updateCompetitionChoice.getValue(true),
+                };
+
+                fetch(`/api/games/update/${gameId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.success) {
+                        showAlert('Game updated successfully!', 'success');
+                        updateModal.hide();
+                        fetchAndDisplayGames();
+                    } else {
+                        showAlert(result.error || 'Failed to update game.', 'danger');
+                    }
+                });
+            });
+
+            fetchAndDisplayGames();
+            populateChoices();
         });
     </script>
-</body>
+    </body>
 </html>

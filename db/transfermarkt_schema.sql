@@ -46,7 +46,7 @@ CREATE TABLE Competitions (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE Games (
-    game_id INT PRIMARY KEY,
+    game_id INT PRIMARY KEY AUTO_INCREMENT,
     home_club_id INT,
     away_club_id INT,
     season INT,
