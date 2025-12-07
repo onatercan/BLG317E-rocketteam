@@ -1,7 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-# Import the connection function from your db.py file
 from app.db import get_db_connection 
 from datetime import datetime
+import math 
 
 
 transfers_bp = Blueprint('transfers', __name__, url_prefix='/transfers')
@@ -17,12 +17,33 @@ def index():
 
     try:
         cursor = conn.cursor(dictionary=True)
-        
-        # Query: Get the latest 10 transfers (update: only paid ones)
-        query = "SELECT * FROM transfers WHERE transfer_fee > 0 ORDER BY transfer_date DESC LIMIT 10"
-        cursor.execute(query)
-        latest_transfers = cursor.fetchall()
 
+        #PAGINATION
+        page = request.args.get('page', 1, type=int)
+        per_page = 20
+        offset = (page-1)*per_page
+        
+        # Query: get transfers with player's birth year, position and citizenship details
+        query= """
+            SELECT 
+                t.*,
+                p.country_of_citizenship,
+                p.position,
+                YEAR(p.date_of_birth) as birth_year
+            FROM transfers t
+            LEFT JOIN players p ON t.player_id = p.player_id
+            WHERE t.transfer_fee >0
+            ORDER BY t.transfer_date DESC
+            LIMIT %s OFFSET %s
+        """
+        cursor.execute(query, (per_page, offset))
+        transfers_data = cursor.fetchall()
+
+        #total count of pagination
+        cursor.execute("SELECT COUNT(*) as total FROM transfers WHERE transfer_fee >0")
+        total_count = cursor.fetchone()['total']
+        total_pages = math.ceil(total_count / per_page)
+        
         # get players for dropdown
         cursor.execute("SELECT player_id, name FROM players ORDER BY name")
         players = cursor.fetchall()
@@ -32,9 +53,10 @@ def index():
         clubs = cursor.fetchall()
 
         # Debug Log
-        print(f"--- Fetched Record Count: {len(latest_transfers)} ---")
+        print(f"--- PAGE: {page}, RECORDS: {len(transfers_data)} ---")
 
-        return render_template('transfers.html', transfers=latest_transfers, players=players, clubs=clubs)
+        return render_template('transfers.html', transfers=transfers_data, players=players, clubs=clubs,
+                                    current_page=page, total_pages= total_pages, total_count=total_count)
         
     except Exception as e:
         print(f"SQL Error: {e}")
@@ -52,66 +74,81 @@ def add_transfer():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    # Get data from the form
-    # ids form dropdowns
-    player_id = request.form.get('player_id')
-    player_id = player_id if player_id else None
+    # Get data 
+    player_id_input = request.form.get('player_id')
+    player_manual = request.form.get('player_manual', '').strip()
+    
+    player_id = player_id_input if player_id_input else None
+    # for manual name typing
+    player_manual_name = player_manual if player_manual else None
 
-    from_club_id = request.form.get('from_club_id')
-    from_club_id = from_club_id if from_club_id else None
-
-    to_club_id = request.form.get('to_club_id')
-    to_club_id = to_club_id if to_club_id else None
-
-    # names from manuel inputs 
-    player_manual = request.form.get('player_manual')
-    from_club_manual = request.form.get('from_club_manual')
-    to_club_manual = request.form.get('to_club_manual')
+    from_club_id = request.form.get('from_club_id') or None
+    to_club_id = request.form.get('to_club_id') or None
+    
+    # Kulüp isimleri (Manuel giriş için)
+    from_club_manual = request.form.get('from_club_manual', '').strip() or None
+    to_club_manual = request.form.get('to_club_manual', '').strip() or None
 
     date = request.form.get('transfer_date')
     season = request.form.get('transfer_season')
     fee = request.form.get('transfer_fee')
-    market_value = request.form.get('market_value')
 
-    # player: first check dropdown, then manual
-    final_player_name = None
-    final_player_id = None
+    try:
+        final_player_name = None
+        final_player_id = None
+        final_market_value = None #otomatically called from db
 
-    if player_id: #select from list
-        final_player_id = player_id
-        cursor.execute("SELECT name FROM players WHERE player_id = %s", (player_id,))
-        res = cursor.fetchone()
-        final_player_name = res['name'] if res else None
+        if player_id: #select from list
+            final_player_id = player_id
+            cursor.execute("SELECT name, market_value FROM players WHERE player_id = %s", (player_id,))
+            res = cursor.fetchone()
+            final_player_name = res['name'] if res else None
+            if res:
+                final_player_name = res['name']
+                final_market_value =res['market_value']
 
-    elif player_manual: #manual 
-        final_player_name = player_manual
-        final_player_id = None # I should think about this because player_id is foreign key
+        elif player_manual_name: #write manually
+            final_player_name = player_manual_name
+            cursor.execute("SELECT player_id, name, market_value FROM players WHERE name = %s",(player_manual_name,))
+            existing_player = cursor.fetchone()
 
-    # from club
-    final_from_name = None
-    final_from_id = None
+            if not existing_player: #if player name includes space before/after name
+                query = "SELECT player_id, name, market_value FROM players WHERE name LIKE %s LIMIT 1"
+                cursor.execute(query, (f"%{player_manual}%",)) 
+                existing_player = cursor.fetchone()
 
-    if from_club_id: #select from list
-        final_from_id = from_club_id
-        cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (from_club_id,))
-        res = cursor.fetchone()
-        final_from_name = res['name'] if res else None
-    elif from_club_manual: # manual
-        final_from_name = from_club_manual
+            if existing_player:
+                final_player_id = existing_player['player_id']
+                final_market_value = existing_player['market_value']
+                
+            else:
+                flash(f"Error: The player '{player_manual}' does not exist in db!Please add the player first.", 'danger')
+                return redirect(url_for('transfers.index'))
+
+        # from club
+        final_from_name = None
         final_from_id = None
+        if from_club_id: #select from list
+            final_from_id = from_club_id
+            cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (from_club_id,))
+            res = cursor.fetchone()
+            final_from_name = res['name'] if res else None
+        elif from_club_manual: # manual
+            final_from_name = from_club_manual
+            final_from_id = None
 
-    #to club
-    final_to_name = None
-    final_to_id = None
-
-    if to_club_id:
-        final_to_id = to_club_id
-        cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (to_club_id,))
-        res = cursor.fetchone()
-        final_to_name = res['name'] if res else None
-    elif to_club_manual:
-        final_to_name = to_club_manual
+        #to club
+        final_to_name = None
         final_to_id = None
+
+        if to_club_id:
+            final_to_id = to_club_id
+            cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (to_club_id,))
+            res = cursor.fetchone()
+            final_to_name = res['name'] if res else None
+        elif to_club_manual:
+            final_to_name = to_club_manual
+            final_to_id = None
 
 
     # Check mandatory fields: player, from club, to club, Date, Fee
@@ -126,21 +163,20 @@ def add_transfer():
             flash(f"Error: These fields are mandatory: {', '.join(missing_fields)}", 'danger')
             return redirect(url_for('transfers.index'))
     
-    # fee check
-    if float(fee) <= 0:
-        flash('Transfer fee must be greater thn 0', 'danger')
-        return redirect(url_for('transfers.index'))
+        # fee check
+        if float(fee) <= 0:
+            flash('Transfer fee must be greater thn 0', 'danger')
+            return redirect(url_for('transfers.index'))
     
-    # date check 
-    try:
-        # Try to parse the string into a date object
-        valid_date = datetime.strptime(date, '%Y-%m-%d')
-    except ValueError:
-        flash('Invalid Date Format! Please use YYYY-MM-DD (e.g., 2025-12-19).', 'danger')
-        return redirect(url_for('transfers.index'))
+        # date check 
+        try:
+            # Try to parse the string into a date object
+            valid_date = datetime.strptime(date, '%Y-%m-%d')
+        except ValueError:
+            flash('Invalid Date Format! Please use YYYY-MM-DD (e.g., 2025-12-19).', 'danger')
+            return redirect(url_for('transfers.index'))
 
-    try:
-        # Query: Insert
+         # Query: Insert
         insert_query = """
             INSERT INTO transfers (
                 player_id, from_club_id, to_club_id, transfer_date, transfer_season, 
@@ -149,10 +185,22 @@ def add_transfer():
             ) 
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
-        values= (player_id, from_club_id, to_club_id, date, season, fee, market_value,
+        values= (final_player_id, from_club_id, to_club_id, date, season, fee, final_market_value,
                  final_player_name, final_from_name, final_to_name)
 
         cursor.execute(insert_query, values)
+        new_transfer_id = cursor.lastrowid #get last added transfer id
+        if not final_player_id and new_transfer_id:
+            print(f"[AUTO-FIX] Transfer {new_transfer_id} id matching is being done ...")
+            fix_query = """
+                UPDATE transfers t
+                JOIN players p ON t.player_name = p.name
+                SET t.player_id = p.player_id,
+                    t.market_value_in_eur = IFNULL(p.market_value, 0)
+                WHERE t.transfer_id = %s
+            """
+            cursor.execute(fix_query, (new_transfer_id,))
+
         conn.commit()
         flash('Transfer added successfully!', 'success')
 
@@ -165,4 +213,36 @@ def add_transfer():
         cursor.close()
         conn.close()
 
+    return redirect(url_for('transfers.index'))
+
+
+#  DELETE TRANSFER (DELETE Operation)
+
+@transfers_bp.route('/delete/<int:transfer_id>', methods=['POST'])
+def delete_transfer(transfer_id):
+    conn = get_db_connection()
+    if conn is None:
+        flash('Database connection error', 'danger')
+        return redirect(url_for('transfers.index'))
+        
+    try:
+        cursor = conn.cursor()
+        
+        # Silme Sorgusu
+        query = "DELETE FROM transfers WHERE transfer_id = %s"
+        cursor.execute(query, (transfer_id,))
+        conn.commit()
+        
+        flash('Transfer deleted successfully.', 'success')
+        
+    except Exception as e:
+        conn.rollback()
+        flash(f'Error deleting transfer: {e}', 'danger')
+        print(f"DELETE ERROR: {e}")
+        
+    finally:
+        if conn and cursor:
+            cursor.close()
+            conn.close()
+            
     return redirect(url_for('transfers.index'))
