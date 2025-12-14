@@ -5,7 +5,7 @@ from mysql.connector import Error
 clubs_bp = Blueprint('clubs', __name__)
 
 
-@clubs_bp.route("/manage_clubs")
+@clubs_bp.route("/clubs")
 def manage_clubs_page():
     return render_template("clubs.html")
 
