@@ -85,7 +85,6 @@ def add_transfer():
     from_club_id = request.form.get('from_club_id') or None
     to_club_id = request.form.get('to_club_id') or None
     
-    # Kulüp isimleri (Manuel giriş için)
     from_club_manual = request.form.get('from_club_manual', '').strip() or None
     to_club_manual = request.form.get('to_club_manual', '').strip() or None
 
@@ -120,6 +119,7 @@ def add_transfer():
             if existing_player:
                 final_player_id = existing_player['player_id']
                 final_market_value = existing_player['market_value']
+        
                 
             else:
                 flash(f"Error: The player '{player_manual}' does not exist in db!Please add the player first.", 'danger')
@@ -137,6 +137,23 @@ def add_transfer():
             final_from_name = from_club_manual
             final_from_id = None
 
+        elif from_club_manual:
+            cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (from_club_manual,))
+            club_match = cursor.fetchone()
+            
+            if not club_match:
+                # Try Smart Search
+                cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{from_club_manual}%",))
+                club_match = cursor.fetchone()
+            
+            if club_match:
+                final_from_id = club_match['club_id']
+                final_from_name = club_match['name']
+            else:
+                # IF NOT FOUND -> STOP AND ERROR
+                flash(f"Error: The club '{from_club_manual}' does not exist in the database.", 'danger')
+                return redirect(url_for('transfers.index'))
+
         #to club
         final_to_name = None
         final_to_id = None
@@ -149,7 +166,22 @@ def add_transfer():
         elif to_club_manual:
             final_to_name = to_club_manual
             final_to_id = None
+        
+            cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (to_club_manual,))
+            club_match = cursor.fetchone()
+            
+            if not club_match:
+                # Try Smart Search
+                cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{to_club_manual}%",))
+                club_match = cursor.fetchone()
 
+            if club_match:
+                final_to_id = club_match['club_id']
+                final_to_name = club_match['name']
+            else:
+                # IF NOT FOUND -> STOP AND ERROR
+                flash(f"Error: The club '{to_club_manual}' does not exist in the database.", 'danger')
+                return redirect(url_for('transfers.index'))
 
     # Check mandatory fields: player, from club, to club, Date, Fee
         missing_fields = []
@@ -227,8 +259,6 @@ def delete_transfer(transfer_id):
         
     try:
         cursor = conn.cursor()
-        
-        # Silme Sorgusu
         query = "DELETE FROM transfers WHERE transfer_id = %s"
         cursor.execute(query, (transfer_id,))
         conn.commit()
@@ -246,3 +276,135 @@ def delete_transfer(transfer_id):
             conn.close()
             
     return redirect(url_for('transfers.index'))
+
+#TRANSFER UPDATE 
+@transfers_bp.route('/edit/<int:transfer_id>', methods=['GET', 'POST'])
+def edit_transfer(transfer_id):
+    conn = get_db_connection()
+    if conn is None:
+        flash('Database connection error', 'danger')
+        return redirect(url_for('transfers.index'))
+    
+    try:
+        cursor = conn.cursor(dictionary=True)
+    except Exception as e:
+        return f"Database Cursor Error: {e}"
+
+    # Get Request
+    if request.method == 'GET':
+        cursor.execute("SELECT * FROM transfers WHERE transfer_id = %s", (transfer_id,))
+        transfer = cursor.fetchone()
+
+        if not transfer:
+            flash('Transfer not found!', 'danger')
+            return redirect(url_for('transfers.index'))
+
+        player_image = None
+        if transfer.get('player_id'):
+            cursor.execute("SELECT image_url FROM players WHERE player_id = %s", (transfer['player_id'],))
+            player_data = cursor.fetchone()
+            if player_data:
+                player_image = player_data['image_url']
+
+        cursor.execute("SELECT club_id, name FROM clubs ORDER BY name")
+        clubs = cursor.fetchall()
+
+        conn.close()
+        return render_template('edit_transfer.html', transfer=transfer, clubs=clubs, player_image=player_image)
+
+    # Post Request
+    elif request.method == 'POST':
+        try:
+            player_id = request.form.get('player_id') 
+
+            from_club_id = request.form.get('from_club_id') or None
+            to_club_id = request.form.get('to_club_id') or None
+            
+            from_club_manual = request.form.get('from_club_manual', '').strip() or None
+            to_club_manual = request.form.get('to_club_manual', '').strip() or None
+
+            date = request.form.get('transfer_date')
+            season = request.form.get('transfer_season')
+            fee = request.form.get('transfer_fee')
+
+            
+            # from club
+            final_from_name = None
+            final_from_id = None
+            if from_club_id:
+                final_from_id = from_club_id
+                cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (from_club_id,))
+                res = cursor.fetchone()
+                final_from_name = res['name'] if res else None
+            
+            elif from_club_manual:
+                cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (from_club_manual,))
+                club_match = cursor.fetchone()
+                if not club_match:
+                     cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{from_club_manual}%",))
+                     club_match = cursor.fetchone()
+                
+                if club_match:
+                    final_from_id = club_match['club_id']
+                    final_from_name = club_match['name']
+                else:
+                    # IF NOT FOUND -> ERROR
+                    flash(f"Error: From Club '{from_club_manual}' not found in database.", 'danger')
+                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+
+            
+            # to club
+            final_to_name = None
+            final_to_id = None
+            if to_club_id:
+                final_to_id = to_club_id
+                cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (to_club_id,))
+                res = cursor.fetchone()
+                final_to_name = res['name'] if res else None
+            
+            elif to_club_manual:
+                cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (to_club_manual,))
+                club_match = cursor.fetchone()
+                if not club_match:
+                     cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{to_club_manual}%",))
+                     club_match = cursor.fetchone()
+                
+                if club_match:
+                    final_to_id = club_match['club_id']
+                    final_to_name = club_match['name']
+                else:
+                    # IF NOT FOUND -> ERROR
+                    flash(f"Error: To Club '{to_club_manual}' not found in database.", 'danger')
+                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+
+
+            # Update query
+            update_query = """
+                UPDATE transfers SET
+                    from_club_id=%s, to_club_id=%s,
+                    transfer_date=%s, transfer_season=%s, transfer_fee=%s,
+                    from_club_name=%s, to_club_name=%s
+                WHERE transfer_id=%s
+            """
+            values = (
+                final_from_id, final_to_id,
+                date, season, fee,
+                final_from_name, final_to_name,
+                transfer_id
+            )
+            
+            cursor.execute(update_query, values)
+            conn.commit()
+            
+            flash('Transfer updated successfully!', 'success')
+            return redirect(url_for('transfers.index'))
+
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error updating transfer: {e}", "danger")
+            return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+
+        finally:
+            if conn and cursor:
+                cursor.close()
+                conn.close()

@@ -48,32 +48,46 @@
             transform: translateY(-1px);
         }
 
+        /* TABLO İNCE AYARLARI */
+        .table {
+            table-layout: fixed; /* Sütunları eşit dağıtmaya zorlar */
+            width: 100%;
+        }
+        
         .table thead th {
             background-color: #f8f9fa;
             color: #495057;
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 0.8rem;
+            font-size: 0.75rem; /* Başlıklar biraz daha küçük */
             letter-spacing: 0.5px;
             border-bottom: 2px solid #dee2e6;
+            vertical-align: middle;
         }
+        
+        /* Hücre İçi Ayarlar */
+        .table tbody td {
+            font-size: 0.85rem; /* İçerik fontu küçültüldü */
+            vertical-align: middle;
+            word-wrap: break-word; /* Uzun kelimeleri alt satıra at */
+            padding: 8px 5px; /* Yan boşlukları azalttık */
+        }
+
         .table-hover tbody tr:hover { 
             background-color: #f1f8f5; 
             transition: background-color 0.2s ease-in-out;
         }
         
-        .player-name { font-size: 1.05rem; letter-spacing: -0.3px; }
+        .player-name { font-size: 0.95rem; font-weight: bold; }
         
-        .table-responsive::-webkit-scrollbar { height: 8px; }
+        /* Scrollbar sadece mobilde çıksın */
+        .table-responsive::-webkit-scrollbar { height: 6px; }
         .table-responsive::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
-        .table-responsive::-webkit-scrollbar-track { background: #f1f1f1; }
     </style>
 </head>
 <body>
 
-<div class="container py-5">
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
+<div class="container-fluid px-4 py-5"> {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}
           <div class="alert alert-{{ category }} shadow-sm border-0 rounded-3 mb-4">{{ message }}</div>
@@ -96,7 +110,6 @@
                 <div class="accordion-body bg-light p-4">
                     <form action="{{ url_for('transfers.add_transfer') }}" method="POST">
                         <div class="row g-3">
-                            
                             <div class="col-md-4">
                                 <label class="form-label-sm">Player</label>
                                 <div class="input-group input-group-sm">
@@ -109,7 +122,6 @@
                                 </div>
                                 <input type="text" name="player_manual" class="form-control form-control-sm mt-1" placeholder="Or type name manually...">
                             </div>
-                            
                             <div class="col-md-4">
                                 <label class="form-label-sm">From Club</label>
                                 <select name="from_club_id" class="form-select form-select-sm mb-1">
@@ -120,7 +132,6 @@
                                 </select>
                                 <input type="text" name="from_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
                             </div>
-                            
                             <div class="col-md-4">
                                 <label class="form-label-sm">To Club</label>
                                 <select name="to_club_id" class="form-select form-select-sm mb-1">
@@ -131,7 +142,6 @@
                                 </select>
                                 <input type="text" name="to_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
                             </div>
-
                             <div class="col-md-4">
                                 <label class="form-label-sm">Date</label>
                                 <input type="text" name="transfer_date" class="form-control form-control-sm" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" required>
@@ -144,7 +154,6 @@
                                 <label class="form-label-sm text-success">Fee (€)</label>
                                 <input type="number" step="0.01" name="transfer_fee" class="form-control form-control-sm border-success" placeholder="Required" required>
                             </div>
-                            
                             <div class="col-12 text-end mt-4">
                                 <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm"><i class="fas fa-save me-2"></i>Save Transfer</button>
                             </div>
@@ -162,22 +171,22 @@
         </h4>
         
         <div class="table-responsive">
-            <table class="table table-hover align-middle text-nowrap">
+            <table class="table table-hover align-middle">
                 <thead>
                     <tr>
-                        <th style="width: 50px;">#</th>
+                        <th style="width: 4%;">#</th>
                         
-                        <th style="min-width: 180px;">Player</th>
-                        <th style="min-width: 100px;">Citizenship</th>
-                        <th style="width: 80px;">Born</th>
-                        <th style="min-width: 120px;">Position</th>
+                        <th style="width: 18%;">Player</th>
+                        <th style="width: 10%;">Citizenship</th>
+                        <th style="width: 6%;">Born</th>
+                        <th style="width: 10%;">Position</th>
                         
-                        <th style="min-width: 160px;">From</th>
-                        <th style="min-width: 160px;">To</th>
-                        <th style="width: 110px;">Date</th>
-                        <th class="text-end" style="min-width: 120px;">Fee (€)</th>
+                        <th style="width: 13%;">From</th>
+                        <th style="width: 13%;">To</th>
+                        <th style="width: 10%;">Date</th>
+                        <th class="text-end" style="width: 10%;">Fee (€)</th>
                         
-                        <th class="text-center" style="width: 60px;">Action</th>
+                        <th class="text-center" style="width: 8%;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -186,25 +195,31 @@
                         <td class="text-muted small">{{ t.transfer_id }}</td>
                         
                         <td>
-                            <div class="fw-bold text-success player-name">{{ t.player_name }}</div>
+                            <div class="text-success player-name">{{ t.player_name }}</div>
                         </td>
                         
-                        <td><span class="badge bg-light text-dark border">{{ t.country_of_citizenship if t.country_of_citizenship else '-' }}</span></td>
+                        <td><span class="badge bg-light text-dark border text-wrap">{{ t.country_of_citizenship if t.country_of_citizenship else '-' }}</span></td>
                         <td class="text-muted">{{ t.birth_year if t.birth_year else '-' }}</td>
                         <td class="small">{{ t.position if t.position else '-' }}</td>
 
-                        <td>{{ t.from_club_name if t.from_club_name else '-' }}</td>
-                        <td>{{ t.to_club_name if t.to_club_name else '-' }}</td>
+                        <td class="small">{{ t.from_club_name if t.from_club_name else '-' }}</td>
+                        <td class="small">{{ t.to_club_name if t.to_club_name else '-' }}</td>
                         
                         <td class="text-muted small">{{ t.transfer_date }}</td>
                         
-                        <td class="text-end fw-bold text-dark">
+                        <td class="text-end fw-bold text-dark small">
                             €{{ "{:,.0f}".format(t.transfer_fee) }}
                         </td>
                         
                         <td class="text-center">
+                            <a href="{{ url_for('transfers.edit_transfer', transfer_id=t.transfer_id) }}" 
+                               class="btn btn-link text-primary p-0 me-2" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </a>
+
                             <form action="{{ url_for('transfers.delete_transfer', transfer_id=t.transfer_id) }}" 
                                   method="POST" 
+                                  style="display:inline;"
                                   onsubmit="return confirm('Are you sure you want to delete this transfer?');">
                                 <button type="submit" class="btn btn-link text-danger p-0" title="Delete">
                                     <i class="fas fa-trash-alt"></i>
