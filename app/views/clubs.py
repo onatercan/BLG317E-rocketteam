@@ -2,25 +2,23 @@ from flask import Blueprint, render_template, jsonify, request
 from app.db import get_db_connection
 from mysql.connector import Error
 
-# Blueprint ismini 'clubs' olarak tanımlıyoruz
 clubs_bp = Blueprint('clubs', __name__)
 
 
-# 1. HTML Sayfasını Gösteren Route
 @clubs_bp.route("/manage_clubs")
 def manage_clubs_page():
-    # templates klasöründe clubs.html olduğunu varsayıyoruz
     return render_template("clubs.html")
 
 
-# 2. Tüm Kulüpleri Listeleyen API (GET)
 @clubs_bp.route("/api/clubs_list", methods=["GET"])
 def get_all_clubs():
     try:
         conn = get_db_connection()
+        if conn is None:
+            return jsonify({"error": "Database connection failed"}), 500
+            
         cursor = conn.cursor(dictionary=True)
 
-        # Senin tablonun tüm sütunlarını çeken sorgu
         query = """
             SELECT 
                 club_id, 
@@ -32,7 +30,7 @@ def get_all_clubs():
                 stadium_seats, 
                 url 
             FROM Clubs 
-            ORDER BY name
+            ORDER BY name ASC
         """
         cursor.execute(query)
         clubs = cursor.fetchall()
@@ -45,23 +43,19 @@ def get_all_clubs():
         return jsonify({"error": "Failed to retrieve clubs"}), 500
 
 
-# 3. Yeni Kulüp Ekleyen API (POST)
 @clubs_bp.route("/api/clubs/add", methods=["POST"])
 def add_club():
     data = request.get_json()
 
-    # Formdan veya JSON'dan gelen verileri alıyoruz
     club_id = data.get('club_id')
     club_code = data.get('club_code')
     name = data.get('name')
-    squad_size = data.get('squad_size', 0)  # Eğer boş gelirse default 0
+    squad_size = data.get('squad_size', 0)
     average_age = data.get('average_age')
     stadium_name = data.get('stadium_name')
     stadium_seats = data.get('stadium_seats')
     url = data.get('url')
 
-    # Basit validasyon: Primary Key ve Not Null alanlar
-    # SQL şemana göre 'name' NOT NULL, 'club_id' PRIMARY KEY
     if not all([club_id, name]):
         return jsonify({"error": "Missing required fields (club_id, name)"}), 400
 
@@ -82,5 +76,64 @@ def add_club():
         return jsonify({"success": True, "message": "Club added successfully"})
     except Error as e:
         print(f"Error adding club: {e}")
-        # Hata mesajını (örn: Duplicate entry for Primary Key) geri döndürür
+        return jsonify({"error": str(e)}), 500
+
+
+
+@clubs_bp.route("/api/clubs/<int:club_id>", methods=["PUT"])
+def update_club(club_id):
+    data = request.get_json()
+    
+    name = data.get('name')
+    club_code = data.get('club_code')
+    squad_size = data.get('squad_size')
+    average_age = data.get('average_age')
+    stadium_name = data.get('stadium_name')
+    stadium_seats = data.get('stadium_seats')
+    url = data.get('url')
+
+    if not name:
+         return jsonify({"error": "Name field is required"}), 400
+
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        query = """
+            UPDATE Clubs 
+            SET name=%s, club_code=%s, squad_size=%s, average_age=%s, 
+                stadium_name=%s, stadium_seats=%s, url=%s
+            WHERE club_id=%s
+        """
+        
+        cursor.execute(query, (name, club_code, squad_size, average_age, stadium_name, stadium_seats, url, club_id))
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+        return jsonify({"success": True, "message": "Club updated successfully"})
+
+    except Error as e:
+        print(f"Error updating club: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+
+@clubs_bp.route("/api/clubs/<int:club_id>", methods=["DELETE"])
+def delete_club(club_id):
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        query = "DELETE FROM Clubs WHERE club_id = %s"
+        cursor.execute(query, (club_id,))
+        
+        conn.commit()
+        cursor.close()
+        conn.close()
+        
+        return jsonify({"success": True, "message": "Club deleted successfully"})
+
+    except Error as e:
+        print(f"Error deleting club: {e}")
         return jsonify({"error": str(e)}), 500
