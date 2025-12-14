@@ -1,141 +1,264 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Clubs</title>
-    <style>
+{% extends "base.html" %}
 
-        body { font-family: sans-serif; text-align: center; margin-top: 50px; }
-        h1 { color: #333; }
-        table { width: 95%; margin: 20px auto; border-collapse: collapse; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        th { background-color: #f2f2f2; }
-        #add-club-form { margin-bottom: 20px; }
-        #club-form input, #club-form select { margin: 5px; padding: 5px; width: 150px; }
-        /* URL sütunu taşmasın diye biraz stil ayarı */
-        td a { text-decoration: none; color: blue; }
-        td a:hover { text-decoration: underline; }
-    </style>
-</head>
-<body>
-    <h1>Manage Clubs</h1>
+{% block title %}Kulüp Yönetimi{% endblock %}
 
-    <div id="add-club-form">
-        <h2>Add a New Club</h2>
-        <form id="club-form">
-            <input type="number" id="club_id" name="club_id" placeholder="Club ID" required>
-            <input type="text" id="club_code" name="club_code" placeholder="Club Code (e.g. galatasaray)">
-            <input type="text" id="name" name="name" placeholder="Club Name" required>
-            <input type="number" id="squad_size" name="squad_size" placeholder="Squad Size">
-            <input type="number" step="0.1" id="average_age" name="average_age" placeholder="Avg Age (e.g. 25.4)">
-            <input type="text" id="stadium_name" name="stadium_name" placeholder="Stadium Name">
-            <input type="number" id="stadium_seats" name="stadium_seats" placeholder="Stadium Seats">
-            <input type="url" id="url" name="url" placeholder="Transfermarkt URL">
-            <button type="submit">Add Club</button>
-        </form>
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-shield-alt"></i> Kulüp Yönetim Paneli</h2>
+        <button class="btn btn-success" onclick="openModal('add')">
+            <i class="fas fa-plus"></i> Yeni Kulüp Ekle
+        </button>
     </div>
 
-    <div id="clubs-list">
-        <h2>List of Clubs</h2>
-        <table>
-            <thead>
+    <div class="table-responsive shadow-sm">
+        <table class="table table-striped table-hover table-bordered" id="clubsTable">
+            <thead class="table-dark">
                 <tr>
                     <th>ID</th>
-                    <th>Code</th>
-                    <th>Name</th>
-                    <th>Squad Size</th>
-                    <th>Avg Age</th>
-                    <th>Stadium</th>
-                    <th>Seats</th>
-                    <th>URL</th>
+                    <th>Kod</th>
+                    <th>Kulüp Adı</th>
+                    <th>Kadro</th>
+                    <th>Ort. Yaş</th>
+                    <th>Stadyum</th>
+                    <th>Kapasite</th>
+                    <th>Link</th>
+                    <th class="text-center" style="width: 150px;">İşlemler</th>
                 </tr>
             </thead>
             <tbody id="clubs-table-body">
                 </tbody>
         </table>
     </div>
+</div>
 
-    <script>
-        // Kulüpleri Listeleme Fonksiyonu
-        function fetchAndDisplayClubs() {
-            // clubs.py dosyasında tanımladığımız GET endpoint'i
-            fetch('/api/clubs_list')
-                .then(response => response.json())
-                .then(data => {
-                    const tableBody = document.getElementById('clubs-table-body');
-                    tableBody.innerHTML = ''; // Temizle
+<div class="modal fade" id="clubModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalTitle">Kulüp İşlemleri</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="clubForm">
+                    <input type="hidden" id="editClubId"> 
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Club ID</label>
+                            <input type="number" id="clubIdInput" class="form-control" placeholder="Örn: 141" required>
+                            <small class="text-muted" id="idHelpText">Benzersiz ID giriniz.</small>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label">Kulüp Adı</label>
+                            <input type="text" id="nameInput" class="form-control" placeholder="Örn: Galatasaray" required>
+                        </div>
+                    </div>
 
-                    if (data.error) {
-                        tableBody.innerHTML = `<tr><td colspan="8">${data.error}</td></tr>`;
-                        return;
-                    }
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Kulüp Kodu</label>
+                            <input type="text" id="codeInput" class="form-control" placeholder="Örn: galatasaray">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Kadro Boyutu</label>
+                            <input type="number" id="squadInput" class="form-control" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Ortalama Yaş</label>
+                            <input type="number" step="0.1" id="ageInput" class="form-control" placeholder="25.4">
+                        </div>
+                    </div>
 
-                    data.forEach(club => {
-                        const row = tableBody.insertRow();
-                        row.insertCell().textContent = club.club_id;
-                        row.insertCell().textContent = club.club_code || '-';
-                        row.insertCell().textContent = club.name;
-                        row.insertCell().textContent = club.squad_size;
-                        row.insertCell().textContent = club.average_age;
-                        row.insertCell().textContent = club.stadium_name || '-';
-                        row.insertCell().textContent = club.stadium_seats || '-';
+                    <div class="row mb-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Stadyum Adı</label>
+                            <input type="text" id="stadiumInput" class="form-control">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Kapasite</label>
+                            <input type="number" id="seatsInput" class="form-control">
+                        </div>
+                    </div>
 
-                        // URL'i tıklanabilir link yapalım
-                        const urlCell = row.insertCell();
-                        if (club.url) {
-                            urlCell.innerHTML = `<a href="${club.url}" target="_blank">Link</a>`;
-                        } else {
-                            urlCell.textContent = '-';
-                        }
-                    });
-                })
-                .catch(error => {
-                    console.error('Error fetching clubs:', error);
-                    document.getElementById('clubs-table-body').innerHTML = `<tr><td colspan="8">Error loading clubs.</td></tr>`;
+                    <div class="mb-3">
+                        <label class="form-label">Transfermarkt URL</label>
+                        <input type="url" id="urlInput" class="form-control" placeholder="https://...">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" onclick="saveClub()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'add'; // 'add' (ekle) veya 'edit' (düzenle) modunu takip eder
+    let clubModal; // Modal nesnesi için değişken
+
+    // Sayfa Yüklendiğinde
+    document.addEventListener('DOMContentLoaded', function() {
+        // Bootstrap modalını tanımla
+        clubModal = new bootstrap.Modal(document.getElementById('clubModal'));
+        // Listeyi getir
+        loadClubs();
+    });
+
+    // 1. READ: Verileri API'den Çekip Tabloya Basma
+    function loadClubs() {
+        fetch('/api/clubs_list')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('clubs-table-body');
+                tbody.innerHTML = ''; // Tabloyu temizle
+                
+                if (data.error) {
+                    tbody.innerHTML = `<tr><td colspan="9" class="text-danger text-center">${data.error}</td></tr>`;
+                    return;
+                }
+
+                data.forEach(club => {
+                    // URL linkini oluştur
+                    let urlLink = club.url ? `<a href="${club.url}" target="_blank"><i class="fas fa-external-link-alt"></i> Git</a>` : '-';
+                    
+                    const row = `
+                        <tr>
+                            <td>${club.club_id}</td>
+                            <td>${club.club_code || '-'}</td>
+                            <td class="fw-bold">${club.name}</td>
+                            <td>${club.squad_size}</td>
+                            <td>${club.average_age || '-'}</td>
+                            <td>${club.stadium_name || '-'}</td>
+                            <td>${club.stadium_seats ? club.stadium_seats.toLocaleString() : '-'}</td>
+                            <td>${urlLink}</td>
+                            <td class="text-center">
+                                <div class="btn-group" role="group">
+                                    <button class="btn btn-sm btn-warning" onclick='openModal("edit", ${JSON.stringify(club)})'>
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteClub(${club.club_id})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
                 });
+            })
+            .catch(error => console.error('Hata:', error));
+    }
+
+    // 2. Modalı Açma (Ekleme veya Düzenleme Ayarları)
+    function openModal(mode, club = null) {
+        currentMode = mode;
+        const modalTitle = document.getElementById('modalTitle');
+        const header = document.querySelector('.modal-header');
+
+        if (mode === 'add') {
+            // EKLEME MODU
+            modalTitle.innerText = "Yeni Kulüp Ekle";
+            header.classList.remove('bg-warning');
+            header.classList.add('bg-primary');
+            
+            document.getElementById('clubForm').reset(); // Formu temizle
+            document.getElementById('clubIdInput').disabled = false; // ID girilebilir olsun
+            document.getElementById('idHelpText').innerText = "Benzersiz ID giriniz.";
+        
+        } else {
+            // DÜZENLEME MODU
+            modalTitle.innerText = "Kulübü Düzenle: " + club.name;
+            header.classList.remove('bg-primary');
+            header.classList.add('bg-warning');
+
+            // Formu mevcut verilerle doldur
+            document.getElementById('editClubId').value = club.club_id; // Gizli input
+            
+            document.getElementById('clubIdInput').value = club.club_id;
+            document.getElementById('clubIdInput').disabled = true; // ID değiştirilemez (Primary Key)
+            document.getElementById('idHelpText').innerText = "ID değiştirilemez.";
+
+            document.getElementById('nameInput').value = club.name;
+            document.getElementById('codeInput').value = club.club_code;
+            document.getElementById('squadInput').value = club.squad_size;
+            document.getElementById('ageInput').value = club.average_age;
+            document.getElementById('stadiumInput').value = club.stadium_name;
+            document.getElementById('seatsInput').value = club.stadium_seats;
+            document.getElementById('urlInput').value = club.url;
+        }
+        
+        clubModal.show();
+    }
+
+    // 3. CREATE & UPDATE: Kaydetme İşlemi
+    function saveClub() {
+        // Form verilerini topla
+        const formData = {
+            club_id: document.getElementById('clubIdInput').value,
+            name: document.getElementById('nameInput').value,
+            club_code: document.getElementById('codeInput').value,
+            squad_size: document.getElementById('squadInput').value,
+            average_age: document.getElementById('ageInput').value,
+            stadium_name: document.getElementById('stadiumInput').value,
+            stadium_seats: document.getElementById('seatsInput').value,
+            url: document.getElementById('urlInput').value
+        };
+
+        let url, method;
+
+        if (currentMode === 'add') {
+            url = '/api/clubs/add';
+            method = 'POST';
+        } else {
+            // Edit modunda ID'yi URL'den gönderiyoruz
+            const id = document.getElementById('editClubId').value;
+            url = `/api/clubs/${id}`;
+            method = 'PUT';
         }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            // Sayfa yüklenince listeyi getir
-            fetchAndDisplayClubs();
-
-            // Form Submit İşlemi
-            document.getElementById('club-form').addEventListener('submit', function(event) {
-                event.preventDefault();
-
-                const clubData = {
-                    club_id: document.getElementById('club_id').value,
-                    club_code: document.getElementById('club_code').value,
-                    name: document.getElementById('name').value,
-                    squad_size: document.getElementById('squad_size').value,
-                    average_age: document.getElementById('average_age').value,
-                    stadium_name: document.getElementById('stadium_name').value,
-                    stadium_seats: document.getElementById('stadium_seats').value,
-                    url: document.getElementById('url').value
-                };
-
-                // clubs.py dosyasında tanımladığımız POST endpoint'i
-                fetch('/api/clubs/add', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(clubData),
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.success) {
-                        fetchAndDisplayClubs(); // Listeyi yenile
-                        document.getElementById('club-form').reset(); // Formu temizle
-                    } else {
-                        alert('Error adding club: ' + (data.error || 'Unknown error'));
-                    }
-                })
-                .catch(error => {
-                    console.error('Error adding club:', error);
-                    alert('Error adding club.');
-                });
-            });
+        fetch(url, {
+            method: method,
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(formData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                clubModal.hide(); // Modalı kapat
+                loadClubs(); // Tabloyu yenile
+                // İsteğe bağlı: Başarı mesajı göster (Toast vs.)
+            } else {
+                alert('Hata: ' + (data.error || 'İşlem başarısız oldu.'));
+            }
+        })
+        .catch(error => {
+            console.error('Save error:', error);
+            alert('Sunucuyla iletişim hatası.');
         });
-    </script>
-</body>
-</html>
+    }
+
+    // 4. DELETE: Silme İşlemi
+    function deleteClub(id) {
+        if (!confirm('Bu kulübü ve bağlı tüm verileri silmek istediğinize emin misiniz?')) return;
+
+        fetch(`/api/clubs/${id}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadClubs(); // Tabloyu yenile
+            } else {
+                alert('Silme hatası: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Delete error:', error);
+            alert('Sunucu hatası.');
+        });
+    }
+</script>
+{% endblock %}
