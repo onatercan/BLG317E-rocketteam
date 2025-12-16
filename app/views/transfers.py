@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
 from app.db import get_db_connection 
 from datetime import datetime
+from flask import jsonify
 import math 
 
 
@@ -8,65 +9,111 @@ transfers_bp = Blueprint('transfers', __name__, url_prefix='/transfers')
 
 
 # LISTING PAGE (SELECT Operation)
-@transfers_bp.route('/')
+
+# app/views/transfers.py -> index function
+
+@transfers_bp.route('/', methods=['GET'])
 def index():
-    # Establish database connection
+    # 1. Get query parameters
+    page = request.args.get('page', 1, type=int)
+    search_query = request.args.get('search', '').strip()
+    
+    per_page = 20
+    offset = (page - 1) * per_page
+
     conn = get_db_connection()
     if conn is None:
-        return "Database connection error!", 500
+        flash('Database connection error', 'danger')
+        return render_template('transfers.html', transfers=[], total_pages=1, current_page=1, total_count=0)
+    
+    cursor = conn.cursor(dictionary=True)
 
-    try:
-        cursor = conn.cursor(dictionary=True)
+    # 2. Base SQL parts
+    where_clause = ""
+    params = []
+    
+    if search_query:
+        where_clause = " WHERE t.player_name LIKE %s"
+        params.append(f"%{search_query}%")
 
-        #PAGINATION
-        page = request.args.get('page', 1, type=int)
-        per_page = 20
-        offset = (page-1)*per_page
+    # 3. COUNT QUERY
+    count_query = f"SELECT COUNT(*) as total FROM transfers t {where_clause}"
+    cursor.execute(count_query, tuple(params))
+    
+    result = cursor.fetchone()
+    total_count = result['total'] if result else 0
+    
+    total_pages = (total_count + per_page - 1) // per_page
+
+    # 4. DATA QUERY
+    query = f"""
+        SELECT t.*, 
+               p.country_of_citizenship, 
+               p.date_of_birth, 
+               p.position,
+               p.image_url,
+               YEAR(p.date_of_birth) as birth_year
+        FROM transfers t
+        LEFT JOIN players p ON t.player_id = p.player_id
+        {where_clause}
+        ORDER BY t.transfer_date DESC
+        LIMIT %s OFFSET %s
+    """
+    
+    data_params = params.copy()
+    data_params.extend([per_page, offset])
+    
+    cursor.execute(query, tuple(data_params))
+    transfers = cursor.fetchall()
+    
+    # 5. Fetch Dropdown Data
+    cursor.execute("SELECT player_id, name FROM players ORDER BY name")
+    players = cursor.fetchall()
+
+    cursor.execute("SELECT club_id, name FROM clubs ORDER BY name")
+    clubs = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
+    # ---------------------------------------------------------
+    # 6. SMART PAGINATION LOGIC
+    # ---------------------------------------------------------
+    # Generate list of page numbers: [1, None, 48, 49, 50, 51, 52, None, 3983]
+    iter_pages = []
+    if total_pages <= 7:
+        iter_pages = range(1, total_pages + 1)
+    else:
+        # Always add the first page
+        iter_pages.append(1)
         
-        # Query: get transfers with player's birth year, position and citizenship details
-        query= """
-            SELECT 
-                t.*,
-                p.country_of_citizenship,
-                p.position,
-                YEAR(p.date_of_birth) as birth_year
-            FROM transfers t
-            LEFT JOIN players p ON t.player_id = p.player_id
-            WHERE t.transfer_fee >0
-            ORDER BY t.transfer_date DESC
-            LIMIT %s OFFSET %s
-        """
-        cursor.execute(query, (per_page, offset))
-        transfers_data = cursor.fetchall()
-
-        #total count of pagination
-        cursor.execute("SELECT COUNT(*) as total FROM transfers WHERE transfer_fee >0")
-        total_count = cursor.fetchone()['total']
-        total_pages = math.ceil(total_count / per_page)
+        # Left gap (...)
+        if page > 3:
+            iter_pages.append(None) 
+            
+        # Middle Window (2 pages before and 2 pages after current page)
+        start = max(2, page - 2)
+        end = min(total_pages - 1, page + 2)
         
-        # get players for dropdown
-        cursor.execute("SELECT player_id, name FROM players ORDER BY name")
-        players = cursor.fetchall()
+        for i in range(start, end + 1):
+            iter_pages.append(i)
+            
+        # Right gap (...)
+        if page < total_pages - 2:
+            iter_pages.append(None)
+            
+        # Always add the last page
+        iter_pages.append(total_pages)
 
-        # get clubs for dropdown
-        cursor.execute("SELECT club_id, name FROM clubs ORDER BY name")
-        clubs = cursor.fetchall()
-
-        # Debug Log
-        print(f"--- PAGE: {page}, RECORDS: {len(transfers_data)} ---")
-
-        return render_template('transfers.html', transfers=transfers_data, players=players, clubs=clubs,
-                                    current_page=page, total_pages= total_pages, total_count=total_count)
-        
-    except Exception as e:
-        print(f"SQL Error: {e}")
-        return f"Error: {e}"
-        
-    finally:
-        # Always close the cursor and connection
-        if conn and cursor:
-            cursor.close()
-            conn.close()
+    return render_template('transfers.html', 
+                           transfers=transfers, 
+                           players=players, 
+                           clubs=clubs, 
+                           total_pages=total_pages, 
+                           current_page=page,
+                           total_count=total_count,
+                           search_query=search_query,
+                           iter_pages=iter_pages) # Passing the new variable
 
 # ADD TRANSFER (INSERT operation)
 @transfers_bp.route('/add', methods=['POST'])
@@ -408,3 +455,27 @@ def edit_transfer(transfer_id):
             if conn and cursor:
                 cursor.close()
                 conn.close()
+
+
+@transfers_bp.route('/autocomplete', methods=['GET'])
+def autocomplete():
+    term = request.args.get('term', '').strip()
+
+    if len(term) < 2:
+        return jsonify([])
+    
+    conn = get_db_connection()
+    if conn is None:
+        return jsonify([])
+    
+    cursor = conn.cursor(dictionary= True)
+
+    query = "SELECT name FROM players WHERE name LIKE %s LIMIT 10"
+    cursor.execute(query, (f"%{term}%",))
+    results = cursor.fetchall()
+
+    conn.close()
+
+    suggestions = [row['name'] for row in results]
+
+    return jsonify(suggestions)

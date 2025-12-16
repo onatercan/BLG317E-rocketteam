@@ -6,6 +6,7 @@
     <title>Transfer List</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
     
     <style>
         body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -48,9 +49,8 @@
             transform: translateY(-1px);
         }
 
-        /* TABLO İNCE AYARLARI */
         .table {
-            table-layout: fixed; /* Sütunları eşit dağıtmaya zorlar */
+            table-layout: fixed;
             width: 100%;
         }
         
@@ -59,18 +59,17 @@
             color: #495057;
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 0.75rem; /* Başlıklar biraz daha küçük */
+            font-size: 0.75rem;
             letter-spacing: 0.5px;
             border-bottom: 2px solid #dee2e6;
             vertical-align: middle;
         }
         
-        /* Hücre İçi Ayarlar */
         .table tbody td {
-            font-size: 0.85rem; /* İçerik fontu küçültüldü */
+            font-size: 0.85rem;
             vertical-align: middle;
-            word-wrap: break-word; /* Uzun kelimeleri alt satıra at */
-            padding: 8px 5px; /* Yan boşlukları azalttık */
+            word-wrap: break-word;
+            padding: 8px 5px;
         }
 
         .table-hover tbody tr:hover { 
@@ -80,14 +79,39 @@
         
         .player-name { font-size: 0.95rem; font-weight: bold; }
         
-        /* Scrollbar sadece mobilde çıksın */
         .table-responsive::-webkit-scrollbar { height: 6px; }
         .table-responsive::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+
+        .ui-autocomplete { z-index: 10000; max-height: 200px; overflow-y: auto; overflow-x: hidden; }
+
+        .pop-real {
+            width: 80px !important;
+            height: 80px !important;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 3px solid #198754;
+            margin-bottom: 5px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .pop-gen {
+            width: 40px !important;
+            height: 40px !important;
+            object-fit: contain;
+            opacity: 0.5;
+            margin-bottom: 5px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
     </style>
 </head>
 <body>
 
-<div class="container-fluid px-4 py-5"> {% with messages = get_flashed_messages(with_categories=true) %}
+<div class="container-fluid px-4 py-5">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
         {% for category, message in messages %}
           <div class="alert alert-{{ category }} shadow-sm border-0 rounded-3 mb-4">{{ message }}</div>
@@ -97,6 +121,28 @@
 
     <div class="mb-4">
         <a href="/" class="btn-home"><i class="fas fa-arrow-left"></i> Return to Home</a>
+    </div>
+
+    <div class="card mb-4 border-0 shadow-sm rounded-3">
+        <div class="card-body p-2">
+            <form action="{{ url_for('transfers.index') }}" method="GET" class="row g-2 align-items-center">
+                <div class="col">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+                        <input type="text" name="search" id="player-search" class="form-control border-start-0 ps-0" 
+                               placeholder="Search for a player..." value="{{ search_query }}" autocomplete="off">
+                    </div>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-success fw-bold px-4">Search</button>
+                    {% if search_query %}
+                        <a href="{{ url_for('transfers.index') }}" class="btn btn-outline-secondary ms-1" title="Clear Search">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
     </div>
 
     <div class="accordion mb-4 shadow-sm rounded-3" id="accordionAdd">
@@ -175,17 +221,14 @@
                 <thead>
                     <tr>
                         <th style="width: 4%;">#</th>
-                        
                         <th style="width: 18%;">Player</th>
                         <th style="width: 10%;">Citizenship</th>
                         <th style="width: 6%;">Born</th>
                         <th style="width: 10%;">Position</th>
-                        
                         <th style="width: 13%;">From</th>
                         <th style="width: 13%;">To</th>
                         <th style="width: 10%;">Date</th>
                         <th class="text-end" style="width: 10%;">Fee (€)</th>
-                        
                         <th class="text-center" style="width: 8%;">Action</th>
                     </tr>
                 </thead>
@@ -195,21 +238,34 @@
                         <td class="text-muted small">{{ t.transfer_id }}</td>
                         
                         <td>
-                            <div class="text-success player-name">{{ t.player_name }}</div>
+                            <div class="text-success player-name" 
+                                 style="cursor: pointer;"
+                                 data-bs-toggle="popover" 
+                                 data-bs-trigger="hover focus" 
+                                 data-bs-placement="top"
+                                 data-bs-html="true"
+                                 title="{{ t.player_name }}"
+                                 data-bs-content="
+                                    <div class='text-center'>
+                                        {% if t.image_url and t.image_url.strip() != '' %}
+                                            <img src='{{ t.image_url }}' class='pop-real'>
+                                        {% else %}
+                                            <img src='https://cdn-icons-png.flaticon.com/512/1077/1077114.png' class='pop-gen'>
+                                        {% endif %}
+                                        <div class='small fw-bold text-dark'>{{ t.position if t.position else 'Player' }}</div>
+                                    </div>
+                                 ">
+                                {{ t.player_name }}
+                            </div>
                         </td>
                         
                         <td><span class="badge bg-light text-dark border text-wrap">{{ t.country_of_citizenship if t.country_of_citizenship else '-' }}</span></td>
                         <td class="text-muted">{{ t.birth_year if t.birth_year else '-' }}</td>
                         <td class="small">{{ t.position if t.position else '-' }}</td>
-
                         <td class="small">{{ t.from_club_name if t.from_club_name else '-' }}</td>
                         <td class="small">{{ t.to_club_name if t.to_club_name else '-' }}</td>
-                        
                         <td class="text-muted small">{{ t.transfer_date }}</td>
-                        
-                        <td class="text-end fw-bold text-dark small">
-                            €{{ "{:,.0f}".format(t.transfer_fee) }}
-                        </td>
+                        <td class="text-end fw-bold text-dark small">€{{ "{:,.0f}".format(t.transfer_fee) }}</td>
                         
                         <td class="text-center">
                             <a href="{{ url_for('transfers.edit_transfer', transfer_id=t.transfer_id) }}" 
@@ -241,21 +297,42 @@
 
         <nav aria-label="Page navigation" class="mt-4 pt-3 border-top">
             <ul class="pagination justify-content-center mb-0">
-                <li class="page-item {% if current_page == 1 %}disabled{% endif %}">
-                    <a class="page-link border-0 text-success fw-bold" href="{{ url_for('transfers.index', page=current_page-1) }}">
-                        <i class="fas fa-chevron-left me-1"></i> Previous
-                    </a>
-                </li>
                 
-                <li class="page-item disabled">
-                    <span class="page-link border-0 text-muted">Page {{ current_page }}</span>
+                <li class="page-item {% if current_page == 1 %}disabled{% endif %}">
+                    <a class="page-link border-0 text-success fw-bold" 
+                       href="{{ url_for('transfers.index', page=current_page-1, search=search_query) }}">
+                        <i class="fas fa-chevron-left"></i>
+                    </a>
                 </li>
 
-                <li class="page-item {% if current_page == total_pages %}disabled{% endif %}">
-                    <a class="page-link border-0 text-success fw-bold" href="{{ url_for('transfers.index', page=current_page+1) }}">
-                        Next <i class="fas fa-chevron-right ms-1"></i>
+                {% for p_num in iter_pages %}
+                    {% if p_num %}
+                        {% if p_num == current_page %}
+                            <li class="page-item active">
+                                <span class="page-link bg-success border-success text-white fw-bold">{{ p_num }}</span>
+                            </li>
+                        {% else %}
+                            <li class="page-item">
+                                <a class="page-link text-success fw-bold border-0" 
+                                   href="{{ url_for('transfers.index', page=p_num, search=search_query) }}">
+                                   {{ p_num }}
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link border-0 text-muted">...</span>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+
+                <li class="page-item {% if current_page >= total_pages %}disabled{% endif %}">
+                    <a class="page-link border-0 text-success fw-bold" 
+                       href="{{ url_for('transfers.index', page=current_page+1, search=search_query) }}">
+                        <i class="fas fa-chevron-right"></i>
                     </a>
                 </li>
+
             </ul>
         </nav>
 
@@ -263,6 +340,27 @@
 
 </div>
 
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'))
+        var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
+            return new bootstrap.Popover(popoverTriggerEl)
+        });
+
+        $("#player-search").autocomplete({
+            source: "{{ url_for('transfers.autocomplete') }}",
+            minLength: 2,
+            select: function(event, ui) {
+                $(this).val(ui.item.value);
+                $(this).closest("form").submit();
+            }
+        });
+    });
+</script>
+
 </body>
 </html>

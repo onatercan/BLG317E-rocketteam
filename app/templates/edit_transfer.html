@@ -88,7 +88,7 @@
                 <div class="col-md-6">
                     <label class="form-label-sm">From Club</label>
                     <select name="from_club_id" class="form-select mb-2">
-                        <option value="">-- Select from DB --</option>
+                        <option value="">-- Select --</option>
                         {% for c in clubs %}
                             <option value="{{ c.club_id }}" {% if c.club_id == transfer.from_club_id %}selected{% endif %}>
                                 {{ c.name }}
@@ -102,7 +102,7 @@
                 <div class="col-md-6">
                     <label class="form-label-sm">To Club</label>
                     <select name="to_club_id" class="form-select mb-2">
-                        <option value="">-- Select from DB --</option>
+                        <option value="">-- Select --</option>
                         {% for c in clubs %}
                             <option value="{{ c.club_id }}" {% if c.club_id == transfer.to_club_id %}selected{% endif %}>
                                 {{ c.name }}
