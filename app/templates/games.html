@@ -148,6 +148,17 @@
                             </thead>
                             <tbody id="games-table-body"></tbody>
                         </table>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between">
+                            <nav aria-label="Games pagination" class="mb-2 mb-md-0">
+                                <ul class="pagination" id="games-pagination"></ul>
+                            </nav>
+                            <form class="d-flex align-items-center gap-2 mb-2 mb-md-0" id="games-page-jump">
+                                <label for="games-page-input" class="text-muted small mb-0">Go to</label>
+                                <input type="number" min="1" class="form-control form-control-sm" id="games-page-input" style="width: 90px;">
+                                <button class="btn btn-sm btn-outline-primary" type="submit">Go</button>
+                            </form>
+                        </div>
+                        <div class="text-muted small mt-2" id="games-page-info"></div>
                     </div>
                 </div>
             </div>
@@ -217,9 +228,18 @@
         document.addEventListener('DOMContentLoaded', function() {
             const gamesTableBody = document.getElementById('games-table-body');
             const loadingSpinner = document.getElementById('loading-spinner');
+            const paginationEl = document.getElementById('games-pagination');
+            const pageInfoEl = document.getElementById('games-page-info');
             const addForm = document.getElementById('add-game-form');
             const updateForm = document.getElementById('update-game-form');
             const updateModal = new bootstrap.Modal(document.getElementById('updateGameModal'));
+            const pageJumpForm = document.getElementById('games-page-jump');
+            const pageJumpInput = document.getElementById('games-page-input');
+            
+            const PER_PAGE = 10;
+            let currentPage = 1;
+            let totalPages = 1;
+            let totalCount = 0;
             
             let homeClubChoice, awayClubChoice, addCompetitionChoice, updateCompetitionChoice;
 
@@ -227,6 +247,7 @@
                 removeItemButton: true,
                 searchResultLimit: 100,
             };
+            const competitionChoiceConfig = choiceConfig;
 
             function showAlert(message, type = 'success') {
                 const container = document.getElementById('alert-container');
@@ -241,40 +262,104 @@
                 setTimeout(() => alert.remove(), 5000);
             }
 
-            function fetchAndDisplayGames() {
+            async function loadGames(page = 1) {
                 loadingSpinner.style.display = 'block';
                 gamesTableBody.innerHTML = '';
-                fetch('/api/games')
-                    .then(response => response.json())
-                    .then(games => {
-                        loadingSpinner.style.display = 'none';
-                        if (games.error) {
-                            showAlert(games.error, 'danger');
-                            return;
-                        }
-                        games.forEach(game => {
-                            const row = gamesTableBody.insertRow();
-                            row.innerHTML = `
-                                <td>${game.game_id}</td>
-                                <td>${new Date(game.date).toLocaleDateString()}</td>
-                                <td>${game.home_club}</td>
-                                <td>${game.away_club}</td>
-                                <td>${game.home_club_goals} - ${game.away_club_goals}</td>
-                                <td>${game.season}</td>
-                                <td>
-                                    <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
-                                    <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
-                                </td>
-                            `;
+                try {
+                    const res = await fetch(`/api/games?page=${page}&per_page=${PER_PAGE}`);
+                    const data = await res.json();
+                    if (!res.ok || data.error) {
+                        showAlert(data.error || 'Failed to load games.', 'danger');
+                        return;
+                    }
+                    const games = data.games || data; // fallback if backend still returns array
+                    currentPage = data.current_page || data.currentPage || page;
+                    totalPages = data.total_pages || data.totalPages || 1;
+                    totalCount = data.total_count || data.totalCount || games.length;
+                    if (totalPages < 1) totalPages = 1;
+                    renderGames(games);
+                    renderPagination();
+                    renderPageInfo();
+                } catch (err) {
+                    showAlert('Failed to load games.', 'danger');
+                } finally {
+                    loadingSpinner.style.display = 'none';
+                }
+            }
+
+            function renderGames(games) {
+                gamesTableBody.innerHTML = '';
+                games.forEach(game => {
+                    const row = gamesTableBody.insertRow();
+                    row.innerHTML = `
+                        <td>${game.game_id}</td>
+                        <td>${new Date(game.date).toLocaleDateString()}</td>
+                        <td>${game.home_club}</td>
+                        <td>${game.away_club}</td>
+                        <td>${game.home_club_goals} - ${game.away_club_goals}</td>
+                        <td>${game.season}</td>
+                        <td>
+                            <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
+                            <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
+                        </td>
+                    `;
+                });
+            }
+
+            function renderPagination() {
+                paginationEl.innerHTML = '';
+                const makeItem = (label, page, disabled = false, active = false) => {
+                    const li = document.createElement('li');
+                    li.className = `page-item${disabled ? ' disabled' : ''}${active ? ' active' : ''}`;
+                    const a = document.createElement('a');
+                    a.className = 'page-link';
+                    a.href = '#';
+                    a.textContent = label;
+                    if (!disabled) {
+                        a.addEventListener('click', (e) => {
+                            e.preventDefault();
+                            loadGames(page);
                         });
-                    });
+                    }
+                    li.appendChild(a);
+                    return li;
+                };
+
+                // Prev
+                paginationEl.appendChild(makeItem('«', currentPage - 1, currentPage === 1));
+
+                const windowSize = 2;
+                const start = Math.max(1, currentPage - windowSize);
+                const end = Math.min(totalPages, currentPage + windowSize);
+
+                if (start > 1) paginationEl.appendChild(makeItem(1, 1, false, currentPage === 1));
+                if (start > 2) paginationEl.appendChild(makeItem('...', currentPage, true));
+
+                for (let p = start; p <= end; p++) {
+                    paginationEl.appendChild(makeItem(p, p, false, p === currentPage));
+                }
+
+                if (end < totalPages - 1) paginationEl.appendChild(makeItem('...', currentPage, true));
+                if (end < totalPages) paginationEl.appendChild(makeItem(totalPages, totalPages, false, currentPage === totalPages));
+
+                // Next
+                paginationEl.appendChild(makeItem('»', currentPage + 1, currentPage === totalPages));
+            }
+
+            function renderPageInfo() {
+                if (!pageInfoEl) return;
+                pageInfoEl.textContent = `Page ${currentPage} / ${totalPages} — ${totalCount} games`;
+                if (pageJumpInput) {
+                    pageJumpInput.max = totalPages;
+                    pageJumpInput.value = currentPage;
+                }
             }
 
             // Initialize all Choices instances
             homeClubChoice = new Choices('#add-home-club', choiceConfig);
             awayClubChoice = new Choices('#add-away-club', choiceConfig);
-            addCompetitionChoice = new Choices('#add-competition', choiceConfig);
-            updateCompetitionChoice = new Choices('#update-competition', choiceConfig);
+            addCompetitionChoice = new Choices('#add-competition', competitionChoiceConfig);
+            updateCompetitionChoice = new Choices('#update-competition', competitionChoiceConfig);
 
             // Fetch data and populate Choices
             function populateChoices() {
@@ -299,10 +384,12 @@
                             showAlert(competitions.error, 'danger');
                             return;
                         }
-                        const competitionOptions = competitions.map(comp => ({ value: comp.competition_id }));
-                        console.log(competitionOptions);
-                        addCompetitionChoice.setChoices(competitionOptions, 'value', false);
-                        updateCompetitionChoice.setChoices(competitionOptions, 'value', false);
+                        const competitionOptions = competitions.map(comp => ({
+                            value: comp.competition_id,
+                            label: comp.competition_id
+                        }));
+                        addCompetitionChoice.setChoices(competitionOptions, 'value', 'label', false);
+                        updateCompetitionChoice.setChoices(competitionOptions, 'value', 'label', false);
                     }).catch(() => showAlert('Failed to load competitions.', 'danger'));
             }
 
@@ -336,7 +423,7 @@
                         awayClubChoice.clearStore();
                         addCompetitionChoice.clearStore();
                         populateChoices();
-                        fetchAndDisplayGames();
+                        loadGames(1); // yeni eklenen en üste gelir
                     } else {
                         showAlert(result.error || 'Failed to add game.', 'danger');
                     }
@@ -352,7 +439,7 @@
                             .then(result => {
                                 if (result.success) {
                                     showAlert('Game deleted successfully!', 'success');
-                                    fetchAndDisplayGames();
+                                    loadGames(currentPage);
                                 } else {
                                     showAlert(result.error || 'Failed to delete game.', 'danger');
                                 }
@@ -377,7 +464,7 @@
                             document.getElementById('update-stadium').value = game.stadium;
                             document.getElementById('update-attendance').value = game.attendance;
                             
-                            updateCompetitionChoice.setChoiceByValue(game.competition_id);
+                            updateCompetitionChoice.setChoiceByValue(String(game.competition_id));
 
                             updateModal.show();
                         });
@@ -406,14 +493,24 @@
                     if (result.success) {
                         showAlert('Game updated successfully!', 'success');
                         updateModal.hide();
-                        fetchAndDisplayGames();
+                        loadGames(currentPage);
                     } else {
                         showAlert(result.error || 'Failed to update game.', 'danger');
                     }
                 });
             });
 
-            fetchAndDisplayGames();
+            if (pageJumpForm && pageJumpInput) {
+                pageJumpForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    const target = parseInt(pageJumpInput.value, 10);
+                    if (Number.isNaN(target)) return;
+                    const clamped = Math.min(Math.max(target, 1), totalPages || 1);
+                    loadGames(clamped);
+                });
+            }
+
+            loadGames(1);
             populateChoices();
         });
     </script>

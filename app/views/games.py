@@ -42,11 +42,25 @@ def get_competitions():
 
 @games_bp.route("/api/games", methods=["GET"])
 def get_games():
+    page = request.args.get("page", 1, type=int)
+    per_page = request.args.get("per_page", 10, type=int)
+    if page < 1:
+        page = 1
+    if per_page < 1:
+        per_page = 10
+    offset = (page - 1) * per_page
+    
     try:
         conn = get_db_connection()
         if conn is None:
             return jsonify({"error": "Database connection failed"}), 500
         cursor = conn.cursor(dictionary=True)
+
+        # Total count for pagination
+        cursor.execute("SELECT COUNT(*) AS total FROM Games")
+        total_count_row = cursor.fetchone() or {"total": 0}
+        total_count = total_count_row["total"]
+
         query = """
             SELECT 
                 g.game_id, g.date, hc.name AS home_club, ac.name AS away_club, 
@@ -55,12 +69,19 @@ def get_games():
             JOIN Clubs hc ON g.home_club_id = hc.club_id
             JOIN Clubs ac ON g.away_club_id = ac.club_id
             ORDER BY g.date DESC
+            LIMIT %s OFFSET %s
         """
-        cursor.execute(query)
+        cursor.execute(query, (per_page, offset))
         games = cursor.fetchall()
         cursor.close()
         conn.close()
-        return jsonify(games)
+        total_pages = (total_count + per_page - 1) // per_page if per_page else 1
+        return jsonify({
+            "games": games,
+            "current_page": page,
+            "total_pages": total_pages,
+            "total_count": total_count
+        })
     except Error as e:
         print(f"Error fetching games: {e}")
         return jsonify({"error": "Failed to retrieve games"}), 500
