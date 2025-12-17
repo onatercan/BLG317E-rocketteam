@@ -49,6 +49,16 @@ def get_games():
     if per_page < 1:
         per_page = 10
     offset = (page - 1) * per_page
+
+    # Filters
+    home_filter = request.args.get("home", type=str)
+    away_filter = request.args.get("away", type=str)
+    season_filter = request.args.get("season", type=str)
+    competition_filter = request.args.get("competition", type=str)
+    date_from = request.args.get("date_from", type=str)
+    date_to = request.args.get("date_to", type=str)
+    sort = request.args.get("sort", default="date", type=str)
+    order = request.args.get("order", default="desc", type=str).lower()
     
     try:
         conn = get_db_connection()
@@ -56,24 +66,73 @@ def get_games():
             return jsonify({"error": "Database connection failed"}), 500
         cursor = conn.cursor(dictionary=True)
 
+        # Build WHERE dynamically
+        where_clauses = []
+        params = []
+
+        if home_filter:
+            where_clauses.append("hc.name LIKE %s")
+            params.append(f"%{home_filter}%")
+        if away_filter:
+            where_clauses.append("ac.name LIKE %s")
+            params.append(f"%{away_filter}%")
+        if season_filter:
+            where_clauses.append("g.season = %s")
+            params.append(season_filter)
+        if competition_filter:
+            where_clauses.append("g.competition_id = %s")
+            params.append(competition_filter)
+        if date_from:
+            where_clauses.append("g.date >= %s")
+            params.append(date_from)
+        if date_to:
+            where_clauses.append("g.date <= %s")
+            params.append(date_to)
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+        # Sorting whitelist
+        sort_map = {
+            "date": "g.date",
+            "season": "g.season",
+            "home_club": "hc.name",
+            "away_club": "ac.name",
+            "competition": "g.competition_id",
+            "home_goals": "g.home_club_goals",
+            "away_goals": "g.away_club_goals",
+        }
+        sort_col = sort_map.get(sort, "g.date")
+        if sort_col == "g.home_club_goals":
+            sort_col = "(g.home_club_goals + g.away_club_goals)"
+        sort_dir = "ASC" if order == "asc" else "DESC"
+
         # Total count for pagination
-        cursor.execute("SELECT COUNT(*) AS total FROM Games")
+        count_query = f"""
+            SELECT COUNT(*) AS total
+            FROM Games g
+            JOIN Clubs hc ON g.home_club_id = hc.club_id
+            JOIN Clubs ac ON g.away_club_id = ac.club_id
+            {where_sql}
+        """
+        cursor.execute(count_query, tuple(params))
         total_count_row = cursor.fetchone() or {"total": 0}
         total_count = total_count_row["total"]
 
-        query = """
+        query = f"""
             SELECT 
                 g.game_id, g.date, 
                 g.home_club_id, g.away_club_id,
                 hc.name AS home_club, ac.name AS away_club, 
-                g.home_club_goals, g.away_club_goals, g.season
+                g.home_club_goals, g.away_club_goals, g.season, g.competition_id
             FROM Games g
             JOIN Clubs hc ON g.home_club_id = hc.club_id
             JOIN Clubs ac ON g.away_club_id = ac.club_id
-            ORDER BY g.date DESC
+            {where_sql}
+            ORDER BY {sort_col} {sort_dir}, g.game_id DESC
             LIMIT %s OFFSET %s
         """
-        cursor.execute(query, (per_page, offset))
+
+        cursor.execute(query, tuple(params + [per_page, offset]))
         games = cursor.fetchall()
         cursor.close()
         conn.close()

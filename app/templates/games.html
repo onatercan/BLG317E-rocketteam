@@ -80,6 +80,17 @@
         #games-layout {
             align-items: stretch;
         }
+        .sortable {
+            cursor: pointer;
+            user-select: none;
+        }
+        .sortable.active {
+            color: #0d6efd;
+        }
+        .sort-indicator {
+            font-size: 12px;
+            margin-left: 4px;
+        }
         @media (min-width: 992px) {
             #h2h-panel {
                 align-self: stretch;
@@ -99,13 +110,13 @@
 </head>
 <body>
 
-    <div class="container py-4">
+    <div class="container-lg py-4" style="max-width: 1700px;">
         <div class="mb-3">
             <a href="/" class="nav-home">
                 <i class="fas fa-arrow-left"></i> Return to Home
             </a>
         </div>
-        <div class="container py-4">
+        <div class="container py-4" style="max-width: 1700px;">
             <!-- Alert Messages -->
             <div id="alert-container"></div>
 
@@ -186,18 +197,53 @@
                     </div>
                     <div id="games-layout" class="d-flex flex-column flex-lg-row align-items-start gap-3">
                         <div class="table-responsive flex-grow-1" id="games-main">
+                            <div class="card mb-3">
+                                <div class="card-body py-2">
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-home">Home Club</label>
+                                            <select class="form-control form-control-sm" id="filter-home"></select>
+                                        </div>
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-away">Away Club</label>
+                                            <select class="form-control form-control-sm" id="filter-away"></select>
+                                        </div>
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-competition">Competition</label>
+                                            <select class="form-control form-control-sm" id="filter-competition"></select>
+                                        </div>
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-season">Season</label>
+                                            <input type="number" class="form-control form-control-sm" id="filter-season" placeholder="2024">
+                                        </div>
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-date-from">From</label>
+                                            <input type="date" class="form-control form-control-sm" id="filter-date-from">
+                                        </div>
+                                        <div class="col-lg-2 col-md-4">
+                                            <label class="form-label mb-1" for="filter-date-to">To</label>
+                                            <input type="date" class="form-control form-control-sm" id="filter-date-to">
+                                        </div>
+                                        <div class="col-12 d-flex gap-2 mt-1">
+                                            <button class="btn btn-sm btn-primary" id="filter-apply">Apply</button>
+                                            <button class="btn btn-sm btn-outline-secondary" id="filter-reset">Reset</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                             <table class="table table-hover">
                                 <thead>
                                     <tr>
-                                        <th>ID</th>
-                                        <th>Date</th>
-                                        <th>Home Club</th>
-                                        <th>Away Club</th>
-                                        <th>Score</th>
-                                        <th>Season</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
+                                    <th>ID</th>
+                                    <th class="sortable" data-sort="date">Date <span class="sort-indicator">▼</span></th>
+                                    <th class="sortable" data-sort="home_club">Home Club</th>
+                                    <th class="sortable" data-sort="away_club">Away Club</th>
+                                    <th class="sortable" data-sort="home_goals">Score</th>
+                                    <th class="sortable" data-sort="season">Season</th>
+                                    <th class="sortable" data-sort="competition">Competition</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
                                 <tbody id="games-table-body"></tbody>
                             </table>
                             <div class="d-flex flex-wrap align-items-center justify-content-between">
@@ -341,6 +387,14 @@
             const h2hLastGames = document.getElementById('h2h-last-games');
             const h2hBiggest = document.getElementById('h2h-biggest');
             const h2hTransfer = document.getElementById('h2h-transfer');
+            const filterHome = document.getElementById('filter-home');
+            const filterAway = document.getElementById('filter-away');
+            const filterSeason = document.getElementById('filter-season');
+            const filterCompetition = document.getElementById('filter-competition');
+            const filterDateFrom = document.getElementById('filter-date-from');
+            const filterDateTo = document.getElementById('filter-date-to');
+            const filterApply = document.getElementById('filter-apply');
+            const filterReset = document.getElementById('filter-reset');
             
             const PER_PAGE = 10;
             let currentPage = 1;
@@ -348,6 +402,10 @@
             let totalCount = 0;
             
             let homeClubChoice, awayClubChoice, addCompetitionChoice, updateCompetitionChoice;
+            let filterHomeChoice, filterAwayChoice, filterCompetitionChoice;
+            let sortKey = 'date';
+            let sortOrder = 'desc';
+            let lastH2HMeta = null;
 
             const choiceConfig = {
                 removeItemButton: true,
@@ -372,7 +430,22 @@
                 loadingSpinner.style.display = 'block';
                 gamesTableBody.innerHTML = '';
                 try {
-                    const res = await fetch(`/api/games?page=${page}&per_page=${PER_PAGE}`);
+                    const params = new URLSearchParams();
+                    params.append('page', page);
+                    params.append('per_page', PER_PAGE);
+                    params.append('sort', sortKey);
+                    params.append('order', sortOrder);
+                    const homeVal = filterHomeChoice ? filterHomeChoice.getValue(true) : (filterHome ? filterHome.value.trim() : '');
+                    const awayVal = filterAwayChoice ? filterAwayChoice.getValue(true) : (filterAway ? filterAway.value.trim() : '');
+                    const compVal = filterCompetitionChoice ? filterCompetitionChoice.getValue(true) : (filterCompetition ? filterCompetition.value.trim() : '');
+                    if (homeVal) params.append('home', homeVal);
+                    if (awayVal) params.append('away', awayVal);
+                    if (compVal) params.append('competition', compVal);
+                    if (filterSeason && filterSeason.value.trim()) params.append('season', filterSeason.value.trim());
+                    if (filterDateFrom && filterDateFrom.value) params.append('date_from', filterDateFrom.value);
+                    if (filterDateTo && filterDateTo.value) params.append('date_to', filterDateTo.value);
+
+                    const res = await fetch(`/api/games?${params.toString()}`);
                     const data = await res.json();
                     if (!res.ok || data.error) {
                         showAlert(data.error || 'Failed to load games.', 'danger');
@@ -404,6 +477,7 @@
                         <td>${game.away_club}</td>
                         <td>${game.home_club_goals} - ${game.away_club_goals}</td>
                         <td>${game.season}</td>
+                        <td>${game.competition_id || ''}</td>
                         <td>
                             <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
                             <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
@@ -466,6 +540,21 @@
                 }
             }
 
+            function updateSortIndicators() {
+                document.querySelectorAll('.sortable').forEach(th => {
+                    th.classList.remove('active');
+                    const indicator = th.querySelector('.sort-indicator');
+                    if (indicator) indicator.remove();
+                    if (th.dataset.sort === sortKey) {
+                        th.classList.add('active');
+                        const span = document.createElement('span');
+                        span.className = 'sort-indicator';
+                        span.textContent = sortOrder === 'asc' ? '▲' : '▼';
+                        th.appendChild(span);
+                    }
+                });
+            }
+
             const toNum = (v) => {
                 const n = Number(v);
                 return Number.isFinite(n) ? n : 0;
@@ -506,14 +595,16 @@
                             <div class="fw-semibold" style="text-align: center;margin-bottom: 5px;min-height: 2.6em;">${homeClub.name || meta.homeName || 'Home'}</div>
                             <div class="text-muted small">Players: ${fmtInt(homeClub.players)}</div>
                             <div class="text-muted small">Squad size: ${fmtInt(homeClub.squad_size)}</div>
-                            <div class="text-muted small">Total value: ${fmtMoney(homeClub.total_value)} · Avg value: ${fmtMoney(homeClub.avg_value)}</div>
+                            <div class="text-muted small">Total value: ${fmtMoney(homeClub.total_value)}</div>
+                            <div class="text-muted small">Avg value: ${fmtMoney(homeClub.avg_value)}</div>
                             <div class="text-muted small">Avg age: ${homeClub.average_age ? homeClub.average_age.toFixed(1) : 'N/A'}</div>
                         </div>
                         <div class="col-6">
                             <div class="fw-semibold" style="text-align: center;margin-bottom: 5px;min-height: 2.6em;">${awayClub.name || meta.awayName || 'Away'}</div>
                             <div class="text-muted small">Players: ${fmtInt(awayClub.players)}</div>
                             <div class="text-muted small">Squad size: ${fmtInt(awayClub.squad_size)}</div>
-                            <div class="text-muted small">Total value: ${fmtMoney(awayClub.total_value)} · Avg value: ${fmtMoney(awayClub.avg_value)}</div>
+                            <div class="text-muted small">Total value: ${fmtMoney(awayClub.total_value)}</div>
+                            <div class="text-muted small">Avg value: ${fmtMoney(awayClub.avg_value)}</div>
                             <div class="text-muted small">Avg age: ${awayClub.average_age ? awayClub.average_age.toFixed(1) : 'N/A'}</div>
                         </div>
                     `;
@@ -568,11 +659,53 @@
                 }
             }
 
+            function loadHeadToHead(meta) {
+                if (!h2hPanel) return;
+                lastH2HMeta = meta;
+                if (h2hTitle) h2hTitle.textContent = `${meta.homeName} vs ${meta.awayName}`;
+                if (h2hSubtitle) h2hSubtitle.textContent = 'Head-to-head insights';
+                if (h2hContent) h2hContent.classList.add('d-none');
+                if (h2hError) { h2hError.classList.add('d-none'); h2hError.textContent = ''; }
+                if (h2hLoading) h2hLoading.style.display = 'block';
+                h2hPanel.classList.remove('d-none');
+
+                fetch(`/api/games/head2head?home_id=${meta.homeId}&away_id=${meta.awayId}`)
+                    .then(res => res.json().then(body => ({ ok: res.ok, body })))
+                    .then(({ ok, body }) => {
+                        if (!ok || body.error) {
+                            if (h2hError) {
+                                h2hError.textContent = body.error || 'Failed to load analysis';
+                                h2hError.classList.remove('d-none');
+                            }
+                            return;
+                        }
+                        renderHeadToHead(body, meta);
+                    })
+                    .catch(() => {
+                        if (h2hError) {
+                            h2hError.textContent = 'Failed to load analysis';
+                            h2hError.classList.remove('d-none');
+                        }
+                    })
+                    .finally(() => {
+                        if (h2hLoading) h2hLoading.style.display = 'none';
+                    });
+            }
+
+            function refreshHeadToHeadIfActive() {
+                if (!lastH2HMeta) return;
+                if (!h2hPanel || h2hPanel.classList.contains('d-none')) return;
+                loadHeadToHead(lastH2HMeta);
+            }
+
             // Initialize all Choices instances
             homeClubChoice = new Choices('#add-home-club', choiceConfig);
             awayClubChoice = new Choices('#add-away-club', choiceConfig);
             addCompetitionChoice = new Choices('#add-competition', competitionChoiceConfig);
             updateCompetitionChoice = new Choices('#update-competition', competitionChoiceConfig);
+            filterHomeChoice = new Choices('#filter-home', choiceConfig);
+            filterAwayChoice = new Choices('#filter-away', choiceConfig);
+            filterCompetitionChoice = new Choices('#filter-competition', competitionChoiceConfig);
 
             // Fetch data and populate Choices
             function populateChoices() {
@@ -587,6 +720,15 @@
                         const clubOptions = clubs.map(club => ({ value: club.club_id, label: club.name }));
                         homeClubChoice.setChoices(clubOptions, 'value', 'label', false);
                         awayClubChoice.setChoices(clubOptions, 'value', 'label', false);
+                        const nameOptions = clubs.map(club => ({ value: club.name, label: club.name }));
+                        if (filterHomeChoice) {
+                            filterHomeChoice.clearStore();
+                            filterHomeChoice.setChoices([{ value: '', label: '', selected: true }, ...nameOptions], 'value', 'label', false);
+                        }
+                        if (filterAwayChoice) {
+                            filterAwayChoice.clearStore();
+                            filterAwayChoice.setChoices([{ value: '', label: '', selected: true }, ...nameOptions], 'value', 'label', false);
+                        }
                     }).catch(() => showAlert('Failed to load clubs.', 'danger'));
 
                 // Fetch Competitions
@@ -603,6 +745,15 @@
                         }));
                         addCompetitionChoice.setChoices(competitionOptions, 'value', 'label', false);
                         updateCompetitionChoice.setChoices(competitionOptions, 'value', 'label', false);
+                        if (filterCompetitionChoice) {
+                            filterCompetitionChoice.clearStore();
+                            filterCompetitionChoice.setChoices(
+                                [{ value: '', label: '', selected: true }, ...competitionOptions],
+                                'value',
+                                'label',
+                                false
+                            );
+                        }
                     }).catch(() => showAlert('Failed to load competitions.', 'danger'));
             }
 
@@ -637,6 +788,7 @@
                         addCompetitionChoice.clearStore();
                         populateChoices();
                         loadGames(1); // yeni eklenen en üste gelir
+                        refreshHeadToHeadIfActive();
                     } else {
                         showAlert(result.error || 'Failed to add game.', 'danger');
                     }
@@ -653,6 +805,7 @@
                                 if (result.success) {
                                     showAlert('Game deleted successfully!', 'success');
                                     loadGames(currentPage);
+                                    refreshHeadToHeadIfActive();
                                 } else {
                                     showAlert(result.error || 'Failed to delete game.', 'danger');
                                 }
@@ -689,34 +842,7 @@
                     const homeName = e.target.dataset.homeName;
                     const awayName = e.target.dataset.awayName;
                     if (!homeId || !awayId) return;
-                    if (h2hTitle) h2hTitle.textContent = `${homeName} vs ${awayName}`;
-                    if (h2hSubtitle) h2hSubtitle.textContent = 'Head-to-head insights';
-                    if (h2hContent) h2hContent.classList.add('d-none');
-                    if (h2hError) { h2hError.classList.add('d-none'); h2hError.textContent = ''; }
-                    if (h2hLoading) h2hLoading.style.display = 'block';
-                    if (h2hPanel) h2hPanel.classList.remove('d-none');
-
-                    fetch(`/api/games/head2head?home_id=${homeId}&away_id=${awayId}`)
-                        .then(res => res.json().then(body => ({ ok: res.ok, body })))
-                        .then(({ ok, body }) => {
-                            if (!ok || body.error) {
-                                if (h2hError) {
-                                    h2hError.textContent = body.error || 'Failed to load analysis';
-                                    h2hError.classList.remove('d-none');
-                                }
-                                return;
-                            }
-                            renderHeadToHead(body, { homeName, awayName });
-                        })
-                        .catch(() => {
-                            if (h2hError) {
-                                h2hError.textContent = 'Failed to load analysis';
-                                h2hError.classList.remove('d-none');
-                            }
-                        })
-                        .finally(() => {
-                            if (h2hLoading) h2hLoading.style.display = 'none';
-                        });
+                    loadHeadToHead({ homeId, awayId, homeName, awayName });
                 }
             });
 
@@ -743,9 +869,46 @@
                         showAlert('Game updated successfully!', 'success');
                         updateModal.hide();
                         loadGames(currentPage);
+                        refreshHeadToHeadIfActive();
                     } else {
                         showAlert(result.error || 'Failed to update game.', 'danger');
                     }
+                });
+            });
+
+            if (filterApply) {
+                filterApply.addEventListener('click', () => {
+                    currentPage = 1;
+                    loadGames(1);
+                });
+            }
+            if (filterReset) {
+                filterReset.addEventListener('click', () => {
+                    if (filterHomeChoice) filterHomeChoice.removeActiveItems();
+                    if (filterAwayChoice) filterAwayChoice.removeActiveItems();
+                    if (filterCompetitionChoice) filterCompetitionChoice.removeActiveItems();
+                    [filterSeason, filterDateFrom, filterDateTo].forEach(el => {
+                        if (el) el.value = '';
+                    });
+                    currentPage = 1;
+                    loadGames(1);
+                });
+            }
+
+            // Sort handlers
+            document.querySelectorAll('.sortable').forEach(th => {
+                th.addEventListener('click', () => {
+                    const key = th.dataset.sort;
+                    if (!key) return;
+                    if (sortKey === key) {
+                        sortOrder = sortOrder === 'asc' ? 'desc' : 'asc';
+                    } else {
+                        sortKey = key;
+                        sortOrder = 'asc';
+                    }
+                    currentPage = 1;
+                    updateSortIndicators();
+                    loadGames(1);
                 });
             });
 
