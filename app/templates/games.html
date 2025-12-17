@@ -44,6 +44,57 @@
         .choices[data-type*="select-one"] .choices__inner {
             padding-bottom: 0;
         }
+        /* Head-to-head panel styling */
+        #h2h-panel .card-body {
+            background: linear-gradient(180deg, #f8f9fa 0%, #ffffff 100%);
+        }
+        #h2h-panel .h2h-section {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px 14px;
+            background-color: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        #h2h-panel .h2h-section + .h2h-section {
+            margin-top: 12px;
+        }
+        #h2h-panel h6 {
+            font-size: 0.95rem;
+            font-weight: 700;
+        }
+        #h2h-panel .stat-text {
+            font-size: 0.9rem;
+            color: #444;
+        }
+        #h2h-panel .text-muted {
+            color: #6c757d !important;
+        }
+        #h2h-last-games .list-group-item {
+            border-color: #e5e7eb;
+        }
+        #h2h-last-games .badge {
+            min-width: 70px;
+            text-align: center;
+        }
+        /* Keep h2h panel aligned with table height on wide screens */
+        #games-layout {
+            align-items: stretch;
+        }
+        @media (min-width: 992px) {
+            #h2h-panel {
+                align-self: stretch;
+                height: 100%;
+            }
+            #h2h-panel .card-body {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+            }
+            #h2h-content {
+                flex: 1;
+                overflow: auto;
+            }
+        }
     </style>
 </head>
 <body>
@@ -133,32 +184,74 @@
                             <span class="visually-hidden">Loading...</span>
                         </div>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>ID</th>
-                                    <th>Date</th>
-                                    <th>Home Club</th>
-                                    <th>Away Club</th>
-                                    <th>Score</th>
-                                    <th>Season</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="games-table-body"></tbody>
-                        </table>
-                        <div class="d-flex flex-wrap align-items-center justify-content-between">
-                            <nav aria-label="Games pagination" class="mb-2 mb-md-0">
-                                <ul class="pagination" id="games-pagination"></ul>
-                            </nav>
-                            <form class="d-flex align-items-center gap-2 mb-2 mb-md-0" id="games-page-jump">
-                                <label for="games-page-input" class="text-muted small mb-0">Go to</label>
-                                <input type="number" min="1" class="form-control form-control-sm" id="games-page-input" style="width: 90px;">
-                                <button class="btn btn-sm btn-outline-primary" type="submit">Go</button>
-                            </form>
+                    <div id="games-layout" class="d-flex flex-column flex-lg-row align-items-start gap-3">
+                        <div class="table-responsive flex-grow-1" id="games-main">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Date</th>
+                                        <th>Home Club</th>
+                                        <th>Away Club</th>
+                                        <th>Score</th>
+                                        <th>Season</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="games-table-body"></tbody>
+                            </table>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between">
+                                <nav aria-label="Games pagination" class="mb-2 mb-md-0">
+                                    <ul class="pagination" id="games-pagination"></ul>
+                                </nav>
+                                <form class="d-flex align-items-center gap-2 mb-2 mb-md-0" id="games-page-jump">
+                                    <label for="games-page-input" class="text-muted small mb-0">Go to</label>
+                                    <input type="number" min="1" class="form-control form-control-sm" id="games-page-input" style="width: 90px;">
+                                    <button class="btn btn-sm btn-outline-primary" type="submit">Go</button>
+                                </form>
+                            </div>
+                            <div class="text-muted small mt-2" id="games-page-info"></div>
                         </div>
-                        <div class="text-muted small mt-2" id="games-page-info"></div>
+                        <div id="h2h-panel" class="card shadow-sm d-none" style="min-width: 400px; max-width: 500px;">
+                            <div class="card-header d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-semibold" id="h2h-title">Head-to-head</div>
+                                    <div class="text-muted small" id="h2h-subtitle"></div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="h2h-close">Close</button>
+                            </div>
+                            <div class="card-body">
+                                <div id="h2h-loading" class="text-center my-3" style="display: none;">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                                <div id="h2h-error" class="alert alert-danger d-none"></div>
+                                <div id="h2h-content" class="d-none">
+                                    <div class="h2h-section">
+                                        <h6 class="mb-1">Overall</h6>
+                                        <div class="stat-text" id="h2h-summary"></div>
+                                        <div class="text-muted small" id="h2h-attendance"></div>
+                                    </div>
+                                    <div class="h2h-section">
+                                        <h6 class="mb-1">Club Snapshot</h6>
+                                        <div class="row" id="h2h-clubs"></div>
+                                    </div>
+                                    <div class="h2h-section">
+                                        <h6 class="mb-1">Last 5 Meetings</h6>
+                                        <div id="h2h-last-games" class="list-group small"></div>
+                                    </div>
+                                    <div class="h2h-section">
+                                        <h6 class="mb-1">Biggest Win</h6>
+                                        <div id="h2h-biggest" class="text-muted small"></div>
+                                    </div>
+                                    <div class="h2h-section">
+                                        <h6 class="mb-1">Most Expensive Transfer</h6>
+                                        <div id="h2h-transfer" class="text-muted small"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -235,6 +328,19 @@
             const updateModal = new bootstrap.Modal(document.getElementById('updateGameModal'));
             const pageJumpForm = document.getElementById('games-page-jump');
             const pageJumpInput = document.getElementById('games-page-input');
+            const h2hPanel = document.getElementById('h2h-panel');
+            const h2hClose = document.getElementById('h2h-close');
+            const h2hTitle = document.getElementById('h2h-title');
+            const h2hSubtitle = document.getElementById('h2h-subtitle');
+            const h2hLoading = document.getElementById('h2h-loading');
+            const h2hError = document.getElementById('h2h-error');
+            const h2hContent = document.getElementById('h2h-content');
+            const h2hSummary = document.getElementById('h2h-summary');
+            const h2hAttendance = document.getElementById('h2h-attendance');
+            const h2hClubs = document.getElementById('h2h-clubs');
+            const h2hLastGames = document.getElementById('h2h-last-games');
+            const h2hBiggest = document.getElementById('h2h-biggest');
+            const h2hTransfer = document.getElementById('h2h-transfer');
             
             const PER_PAGE = 10;
             let currentPage = 1;
@@ -301,6 +407,11 @@
                         <td>
                             <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
                             <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
+                            <button class="btn btn-sm btn-secondary analyze-btn" 
+                                data-home-id="${game.home_club_id}" data-away-id="${game.away_club_id}"
+                                data-home-name="${game.home_club}" data-away-name="${game.away_club}">
+                                Analyze
+                            </button>
                         </td>
                     `;
                 });
@@ -352,6 +463,108 @@
                 if (pageJumpInput) {
                     pageJumpInput.max = totalPages;
                     pageJumpInput.value = currentPage;
+                }
+            }
+
+            const toNum = (v) => {
+                const n = Number(v);
+                return Number.isFinite(n) ? n : 0;
+            };
+            const fmtInt = (v) => (v || v === 0 ? toNum(v).toLocaleString('en-US') : '-');
+            const fmtMoney = (v) => (v || v === 0 ? `€${toNum(v).toLocaleString('en-US', { maximumFractionDigits: 0 })}` : 'N/A');
+            const fmtDate = (d) => d ? new Date(d).toLocaleDateString() : '-';
+
+            function renderHeadToHead(data, meta) {
+                if (!h2hContent || !h2hSummary) return;
+                h2hContent.classList.remove('d-none');
+                h2hError && h2hError.classList.add('d-none');
+
+                const s = data.summary || {};
+                const matches = toNum(s.matches);
+                const homeWins = toNum(s.home_wins);
+                const awayWins = toNum(s.away_wins);
+                const draws = toNum(s.draws);
+                const homeGoals = toNum(s.home_goals);
+                const awayGoals = toNum(s.away_goals);
+                const avgGoals = toNum(s.avg_goals);
+                const avgAttendance = toNum(s.avg_attendance);
+                const summaryText = matches
+                    ? `${meta.homeName} wins: ${homeWins}, ${meta.awayName} wins: ${awayWins}, Draws: ${draws}. Goals ${homeGoals} - ${awayGoals}. Avg goals: ${avgGoals.toFixed(2)}.`
+                    : 'No head-to-head matches found.';
+                h2hSummary.textContent = summaryText;
+
+                if (h2hAttendance) {
+                    const att = matches ? `Avg attendance: ${fmtInt(avgAttendance)}` : 'Avg attendance: N/A';
+                    h2hAttendance.textContent = att;
+                }
+
+                if (h2hClubs) {
+                    const homeClub = data.clubs?.home || {};
+                    const awayClub = data.clubs?.away || {};
+                    h2hClubs.innerHTML = `
+                        <div class="col-6">
+                            <div class="fw-semibold" style="text-align: center;margin-bottom: 5px;min-height: 2.6em;">${homeClub.name || meta.homeName || 'Home'}</div>
+                            <div class="text-muted small">Players: ${fmtInt(homeClub.players)}</div>
+                            <div class="text-muted small">Squad size: ${fmtInt(homeClub.squad_size)}</div>
+                            <div class="text-muted small">Total value: ${fmtMoney(homeClub.total_value)} · Avg value: ${fmtMoney(homeClub.avg_value)}</div>
+                            <div class="text-muted small">Avg age: ${homeClub.average_age ? homeClub.average_age.toFixed(1) : 'N/A'}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="fw-semibold" style="text-align: center;margin-bottom: 5px;min-height: 2.6em;">${awayClub.name || meta.awayName || 'Away'}</div>
+                            <div class="text-muted small">Players: ${fmtInt(awayClub.players)}</div>
+                            <div class="text-muted small">Squad size: ${fmtInt(awayClub.squad_size)}</div>
+                            <div class="text-muted small">Total value: ${fmtMoney(awayClub.total_value)} · Avg value: ${fmtMoney(awayClub.avg_value)}</div>
+                            <div class="text-muted small">Avg age: ${awayClub.average_age ? awayClub.average_age.toFixed(1) : 'N/A'}</div>
+                        </div>
+                    `;
+                }
+
+                if (h2hLastGames) {
+                    h2hLastGames.innerHTML = '';
+                    const games = data.last_games || [];
+                    if (!games.length) {
+                        h2hLastGames.innerHTML = `<div class="text-muted">No recent meetings.</div>`;
+                    } else {
+                        games.forEach(g => {
+                            const homeWin = g.home_club_goals > g.away_club_goals;
+                            const awayWin = g.away_club_goals > g.home_club_goals;
+                            const winner = homeWin ? g.home_club : awayWin ? g.away_club : 'Draw';
+                            const item = document.createElement('div');
+                            item.className = 'list-group-item d-flex justify-content-between align-items-center';
+                            item.innerHTML = `
+                                <div>
+                                    <div>${g.home_club}</div>
+                                    <div>${g.home_club_goals} - ${g.away_club_goals}</div>
+                                    <div>${g.away_club}</div>
+                                    <div class="text-muted small">${fmtDate(g.date)} · Season ${g.season || ''}</div>
+                                </div>  
+                                <span class="badge ${winner === 'Draw' ? 'bg-secondary' : 'bg-success'}">
+                                    ${winner}
+                                </span>
+                            `;
+                            h2hLastGames.appendChild(item);
+                        });
+                    }
+                }
+
+                if (h2hBiggest) {
+                    const b = data.biggest_win;
+                    if (!b) {
+                        h2hBiggest.textContent = 'No data.';
+                    } else {
+                        const diff = b.diff;
+                        const winner = diff > 0 ? b.home_club : diff < 0 ? b.away_club : 'Draw';
+                        h2hBiggest.textContent = `${winner} (${b.home_club_goals}-${b.away_club_goals}) on ${fmtDate(b.date)}`;
+                    }
+                }
+
+                if (h2hTransfer) {
+                    const t = data.top_transfer;
+                    if (!t) {
+                        h2hTransfer.textContent = 'No transfers between these clubs.';
+                    } else {
+                        h2hTransfer.textContent = `${t.player_name} · ${fmtMoney(t.transfer_fee)} · ${fmtDate(t.transfer_date)} · ${t.from_club_name} → ${t.to_club_name}`;
+                    }
                 }
             }
 
@@ -469,6 +682,42 @@
                             updateModal.show();
                         });
                 }
+
+                if (e.target.classList.contains('analyze-btn')) {
+                    const homeId = e.target.dataset.homeId;
+                    const awayId = e.target.dataset.awayId;
+                    const homeName = e.target.dataset.homeName;
+                    const awayName = e.target.dataset.awayName;
+                    if (!homeId || !awayId) return;
+                    if (h2hTitle) h2hTitle.textContent = `${homeName} vs ${awayName}`;
+                    if (h2hSubtitle) h2hSubtitle.textContent = 'Head-to-head insights';
+                    if (h2hContent) h2hContent.classList.add('d-none');
+                    if (h2hError) { h2hError.classList.add('d-none'); h2hError.textContent = ''; }
+                    if (h2hLoading) h2hLoading.style.display = 'block';
+                    if (h2hPanel) h2hPanel.classList.remove('d-none');
+
+                    fetch(`/api/games/head2head?home_id=${homeId}&away_id=${awayId}`)
+                        .then(res => res.json().then(body => ({ ok: res.ok, body })))
+                        .then(({ ok, body }) => {
+                            if (!ok || body.error) {
+                                if (h2hError) {
+                                    h2hError.textContent = body.error || 'Failed to load analysis';
+                                    h2hError.classList.remove('d-none');
+                                }
+                                return;
+                            }
+                            renderHeadToHead(body, { homeName, awayName });
+                        })
+                        .catch(() => {
+                            if (h2hError) {
+                                h2hError.textContent = 'Failed to load analysis';
+                                h2hError.classList.remove('d-none');
+                            }
+                        })
+                        .finally(() => {
+                            if (h2hLoading) h2hLoading.style.display = 'none';
+                        });
+                }
             });
 
             document.getElementById('save-update-btn').addEventListener('click', function() {
@@ -499,6 +748,12 @@
                     }
                 });
             });
+
+            if (h2hClose && h2hPanel) {
+                h2hClose.addEventListener('click', () => {
+                    h2hPanel.classList.add('d-none');
+                });
+            }
 
             if (pageJumpForm && pageJumpInput) {
                 pageJumpForm.addEventListener('submit', function(e) {
