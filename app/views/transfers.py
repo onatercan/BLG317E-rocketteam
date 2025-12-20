@@ -531,3 +531,54 @@ def autocomplete():
     suggestions = [row['name'] for row in results]
 
     return jsonify(suggestions)
+
+
+#This func for financial statistics about transfers
+@transfers_bp.route('/stats')
+def transfer_stats():
+    conn = get_db_connection()
+    cursor = conn.cursor(dictionary=True)
+    
+    # 1. Stat: Latest 50 Transfers with Value Difference
+    stats_query = """
+        SELECT 
+            t.transfer_id,
+            t.player_name,
+            p.image_url,
+            t.to_club_name,
+            t.transfer_fee,
+            t.transfer_date,
+            p.market_value,
+            (p.market_value - t.transfer_fee) as value_diff
+        FROM transfers t
+        JOIN players p ON t.player_id = p.player_id
+        WHERE t.transfer_fee > 0 AND p.market_value > 0
+        ORDER BY t.transfer_date DESC
+        LIMIT 50
+    """
+    cursor.execute(stats_query)
+    stats_data = cursor.fetchall()
+
+    # 2. Stat: Top 10 Clubs by Total Spending
+    # Replaces the chart area with a financial summary table
+    spenders_query = """
+        SELECT 
+            to_club_name, 
+            SUM(transfer_fee) as total_spent, 
+            COUNT(*) as transfer_count
+        FROM transfers
+        WHERE transfer_fee > 0
+        GROUP BY to_club_name
+        ORDER BY total_spent DESC
+        LIMIT 10
+    """
+    cursor.execute(spenders_query)
+    top_spenders = cursor.fetchall()
+
+    conn.close()
+    
+    return render_template(
+        'transfer_stats.html', 
+        stats=stats_data, 
+        top_spenders=top_spenders
+    )

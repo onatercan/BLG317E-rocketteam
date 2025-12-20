@@ -31,25 +31,6 @@
         
         .form-label-sm { font-weight: 600; font-size: 0.85rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
         
-        .btn-home { 
-            text-decoration: none; 
-            color: #198754; 
-            font-weight: 600; 
-            display: inline-flex; 
-            align-items: center; 
-            gap: 8px; 
-            padding: 10px 15px; 
-            border-radius: 8px; 
-            transition: all 0.2s; 
-            background-color: white;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-        .btn-home:hover { 
-            background-color: #198754; 
-            color: white;
-            transform: translateY(-1px);
-        }
-
         .table {
             table-layout: fixed;
             width: 100%;
@@ -106,102 +87,125 @@
             margin-left: auto;
             margin-right: auto;
         }
+
+        .btn-custom-stats {
+            background-color: #000 !important;
+            color: #fff !important;
+            border: 1px solid #000;
+        }
+        .btn-custom-stats:hover {
+            background-color: #6c757d !important; 
+            border-color: #6c757d !important;
+            color: #fff !important;
+        }
     </style>
 </head>
 <body>
 
-<div class="container-fluid px-4 py-5">
+<div class="container-fluid px-4 py-4">
 
-    <div class="mb-4">
-        <a href="/" class="btn-home"><i class="fas fa-arrow-left"></i> Return to Home</a>
-    </div>
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between p-3">
+            
+            <div class="d-flex align-items-center mb-2 mb-md-0">
+                <a href="/" class="btn btn-secondary btn-sm me-3 text-white">
+                    <i class="fas fa-arrow-left"></i> Return to Home
+                </a>
+                <h3 class="mb-0 fw-bold text-dark border-start ps-3">Transfer List</h3>
+            </div>
 
-    <div class="card mb-4 border-0 shadow-sm rounded-3">
-        <div class="card-body p-2">
-            <form action="{{ url_for('transfers.index') }}" method="GET" class="row g-2 align-items-center">
-                <div class="col">
-                    <div class="input-group">
-                        <span class="input-group-text bg-white border-end-0 text-muted"><i class="fas fa-search"></i></span>
+            <div class="d-flex align-items-center gap-2 flex-grow-1 justify-content-end">
+                
+                <form action="{{ url_for('transfers.index') }}" method="GET" class="d-flex" style="max-width: 300px; width: 100%;">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0">
+                            <i class="fas fa-search text-muted"></i>
+                        </span>
                         <input type="text" name="search" id="player-search" class="form-control border-start-0 ps-0" 
-                               placeholder="Search for a player..." value="{{ search_query }}" autocomplete="off">
+                               placeholder="Search player..." value="{{ search_query }}" autocomplete="off">
+                        {% if search_query %}
+                            <a href="{{ url_for('transfers.index') }}" class="btn btn-outline-secondary" title="Clear">
+                                <i class="fas fa-times"></i>
+                            </a>
+                        {% else %}
+                            <button type="submit" class="btn btn-outline-secondary">Search</button>
+                        {% endif %}
                     </div>
-                </div>
-                <div class="col-auto">
-                    <button type="submit" class="btn btn-success fw-bold px-4">Search</button>
-                    {% if search_query %}
-                        <a href="{{ url_for('transfers.index') }}" class="btn btn-outline-secondary ms-1" title="Clear Search">
-                            <i class="fas fa-times"></i>
-                        </a>
-                    {% endif %}
-                </div>
-            </form>
+                </form>
+
+                <div class="vr mx-2 text-muted d-none d-md-block"></div>
+
+                <a href="{{ url_for('transfers.transfer_stats') }}" class="btn btn-sm btn-custom-stats" title="View Statistics">
+                    <i class="fas fa-chart-bar me-1"></i> Statistics
+                </a>
+
+                <button class="btn btn-sm btn-success fw-bold text-white" type="button" data-bs-toggle="collapse" data-bs-target="#collapseForm" aria-expanded="false">
+                    <i class="fas fa-plus me-1"></i> New Transfer
+                </button>
+            </div>
         </div>
     </div>
 
-    <div class="accordion mb-4 shadow-sm rounded-3" id="accordionAdd">
-        <div class="accordion-item border-0 rounded-3 overflow-hidden">
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed fw-bold py-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseForm">
-                    <i class="fas fa-plus-circle me-2 text-success"></i> Add New Transfer
-                </button>
-            </h2>
-            <div id="collapseForm" class="accordion-collapse collapse {{ 'show' if request.args.get('show_add') else '' }}" data-bs-parent="#accordionAdd">
-                <div class="accordion-body bg-light p-4">
-                    <form action="{{ url_for('transfers.add_transfer') }}" method="POST">
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <label class="form-label-sm">Player</label>
-                                <div class="input-group input-group-sm">
-                                    <select name="player_id" class="form-select">
-                                        <option value="">-- Select from DB --</option>
-                                        {% for p in players %}
-                                            <option value="{{ p.player_id }}">{{ p.name }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <input type="text" name="player_manual" class="form-control form-control-sm mt-1" placeholder="Or type name manually...">
-                            </div>
-                            
-                            <div class="col-md-4">
-                                <label class="form-label-sm">From Club</label>
-                                <select name="from_club_id" class="form-select form-select-sm mb-1">
+    <div class="collapse mb-4 {{ 'show' if request.args.get('show_add') else '' }}" id="collapseForm">
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0"><i class="fas fa-file-signature me-2"></i>Add New Transfer</h5>
+            </div>
+            <div class="card-body bg-light p-4">
+                <form action="{{ url_for('transfers.add_transfer') }}" method="POST">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label-sm">Player</label>
+                            <div class="input-group input-group-sm">
+                                <select name="player_id" class="form-select">
                                     <option value="">-- Select from DB --</option>
-                                    {% for c in clubs %}
-                                        <option value="{{ c.club_id }}">{{ c.name }}</option>
+                                    {% for p in players %}
+                                        <option value="{{ p.player_id }}">{{ p.name }}</option>
                                     {% endfor %}
                                 </select>
-                                <input type="text" name="from_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
                             </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label-sm">To Club</label>
-                                <select name="to_club_id" class="form-select form-select-sm mb-1">
-                                    <option value="">-- Select from DB --</option>
-                                    {% for c in clubs %}
-                                        <option value="{{ c.club_id }}">{{ c.name }}</option>
-                                    {% endfor %}
-                                </select>
-                                <input type="text" name="to_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
-                            </div>
-
-                            <div class="col-md-4">
-                                <label class="form-label-sm">Date</label>
-                                <input type="text" name="transfer_date" class="form-control form-control-sm" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" required>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label-sm">Season</label>
-                                <input type="text" name="transfer_season" class="form-control form-control-sm" placeholder="24/25">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label-sm text-success">Fee (€)</label>
-                                <input type="number" step="0.01" name="transfer_fee" class="form-control form-control-sm border-success" placeholder="Required" required>
-                            </div>
-                            <div class="col-12 text-end mt-4">
-                                <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm"><i class="fas fa-save me-2"></i>Save Transfer</button>
-                            </div>
+                            <input type="text" name="player_manual" class="form-control form-control-sm mt-1" placeholder="Or type name manually...">
                         </div>
-                    </form>
-                </div>
+                        
+                        <div class="col-md-4">
+                            <label class="form-label-sm">From Club</label>
+                            <select name="from_club_id" class="form-select form-select-sm mb-1">
+                                <option value="">-- Select from DB --</option>
+                                {% for c in clubs %}
+                                    <option value="{{ c.club_id }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="from_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label-sm">To Club</label>
+                            <select name="to_club_id" class="form-select form-select-sm mb-1">
+                                <option value="">-- Select from DB --</option>
+                                {% for c in clubs %}
+                                    <option value="{{ c.club_id }}">{{ c.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="to_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label-sm">Date</label>
+                            <input type="text" name="transfer_date" class="form-control form-control-sm" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label-sm">Season</label>
+                            <input type="text" name="transfer_season" class="form-control form-control-sm" placeholder="24/25">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label-sm text-success">Fee (€)</label>
+                            <input type="number" step="0.01" name="transfer_fee" class="form-control form-control-sm border-success" placeholder="Required" required>
+                        </div>
+                        <div class="col-12 text-end mt-4">
+                            <button type="submit" class="btn btn-success px-4 fw-bold shadow-sm"><i class="fas fa-save me-2"></i>Save Transfer</button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
