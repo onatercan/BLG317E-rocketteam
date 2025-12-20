@@ -7,14 +7,120 @@ import math
 
 transfers_bp = Blueprint('transfers', __name__, url_prefix='/transfers')
 
+#Helper func for searching an entity in db, checks exact match and partial match
+#returns error if multiple partial matches found to prevent ambiguity
+def find_entity(cursor, table, name_input):
+    """
+    Safely searches for an entity in the database.
+    1. Checks for Exact Match.
+    2. Counts total partial matches (LIKE) to report accurate numbers.
+    3. Returns Error if multiple partial matches found (Ambiguity) or none found.
+    """
+    # Exact Match 
+    query_exact = f"SELECT * FROM {table} WHERE name = %s"
+    cursor.execute(query_exact, (name_input,))
+    exact_match = cursor.fetchone()
+
+    if exact_match:
+        id_col = 'player_id' if table == 'players' else 'club_id'
+        return exact_match[id_col], exact_match['name'], exact_match.get('market_value', 0), None
+
+    # Smart Search - Get Real Count 
+    count_query = f"SELECT COUNT(*) as total FROM {table} WHERE name LIKE %s"
+    cursor.execute(count_query, (f"%{name_input}%",))
+    count_result = cursor.fetchone()
+    total_matches = count_result['total'] if count_result else 0
+
+    if total_matches == 0:
+        return None, None, 0, f"No record found for '{name_input}' in {table}. Please create it first."
+    
+    elif total_matches == 1:
+        # If exactly one match, fetch it
+        fetch_query = f"SELECT * FROM {table} WHERE name LIKE %s"
+        cursor.execute(fetch_query, (f"%{name_input}%",))
+        match = cursor.fetchone()
+        
+        id_col = 'player_id' if table == 'players' else 'club_id'
+        return match[id_col], match['name'], match.get('market_value', 0), None
+    
+    else:
+        #If Ambiguous (>1), fetch 3 examples for display.
+        example_query = f"SELECT name FROM {table} WHERE name LIKE %s LIMIT 3"
+        cursor.execute(example_query, (f"%{name_input}%",))
+        examples = cursor.fetchall()
+        
+        example_str = ", ".join([m['name'] for m in examples])
+        
+        return None, None, 0, f"'{name_input}' is ambiguous. Found {total_matches} matches (e.g. {example_str}...). Be specific."
+
+#Helper func is used to unified validation logic for add and update operations
+# if manual input exists, it takes precedence. if no manual input checks dropdown ids. 
+def resolve_entity(cursor, table, id_input, manual_input):
+    if id_input and manual_input:
+        # If id_input is numeric, it's a conflict.
+        if str(id_input).isdigit():
+            return None, None, 0, f"Please select from the list OR type manually, not both for {table}."
+        
+    search_name = None
+    target_id = None
+
+
+    if manual_input:
+        search_name = manual_input
+    
+    elif id_input:
+        if str(id_input).isdigit():
+            target_id = id_input
+        else:
+            search_name = id_input
+
+    #Search by name to find id
+    if search_name:
+        fid, fname, fval, err = find_entity(cursor, table, search_name)
+        if err:
+            return None, None, 0, err
+        return fid, fname, fval, None
+
+    # Search by id (direct lookup)
+    if target_id:
+        query = f"SELECT * FROM {table} WHERE {'player_id' if table == 'players' else 'club_id'} = %s"
+        cursor.execute(query, (target_id,))
+        res = cursor.fetchone()
+        
+        if res:
+            #return the Integer ID, The Name, and Value
+            return target_id, res['name'], res.get('market_value', 0), None
+        else:
+            return None, None, 0, f"Selected ID {target_id} not found in {table}."
+
+    return None, None, 0, None
+
+#Helper func for updating current club in players table w.r.t new transfer
+def get_transfers_in_date_range(start_date_str, end_date_str):
+    """
+    Fetches transfers between two dates using Raw SQL.
+    
+    Args:
+        start_date_str (str): Start date from form (format: 'YYYY-MM-DD').
+        end_date_str (str): End date from form (format: 'YYYY-MM-DD').
+    
+    Returns:
+        list: List of transfers (dictionaries or tuples depending on your DB config).
+    """
+    
+    # 1. Convert string inputs to datetime objects
+    # HTML forms return dates as strings like '2023-01-01', we need to convert them.
+    try:
+        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
+        end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+    except ValueError:
+        # Handle invalid date format if necessary
+        return None
 
 # LISTING PAGE (SELECT Operation)
-
-# app/views/transfers.py -> index function
-
 @transfers_bp.route('/', methods=['GET'])
 def index():
-    # 1. Get query parameters
+    # Get query parameters
     page = request.args.get('page', 1, type=int)
     search_query = request.args.get('search', '').strip()
     
@@ -28,7 +134,7 @@ def index():
     
     cursor = conn.cursor(dictionary=True)
 
-    # 2. Base SQL parts
+    # Base SQL parts
     where_clause = ""
     params = []
     
@@ -36,7 +142,7 @@ def index():
         where_clause = " WHERE t.player_name LIKE %s"
         params.append(f"%{search_query}%")
 
-    # 3. COUNT QUERY
+    # Count query
     count_query = f"SELECT COUNT(*) as total FROM transfers t {where_clause}"
     cursor.execute(count_query, tuple(params))
     
@@ -45,7 +151,7 @@ def index():
     
     total_pages = (total_count + per_page - 1) // per_page
 
-    # 4. DATA QUERY
+    # Data Query
     query = f"""
         SELECT t.*, 
                p.country_of_citizenship, 
@@ -66,7 +172,7 @@ def index():
     cursor.execute(query, tuple(data_params))
     transfers = cursor.fetchall()
     
-    # 5. Fetch Dropdown Data
+    # Fetch Dropdown Data
     cursor.execute("SELECT player_id, name FROM players ORDER BY name")
     players = cursor.fetchall()
 
@@ -76,30 +182,23 @@ def index():
     cursor.close()
     conn.close()
 
-    # ---------------------------------------------------------
-    # 6. SMART PAGINATION LOGIC
-    # ---------------------------------------------------------
-    # Generate list of page numbers: [1, None, 48, 49, 50, 51, 52, None, 3983]
+    # Smart Pagination
     iter_pages = []
     if total_pages <= 7:
         iter_pages = range(1, total_pages + 1)
     else:
         # Always add the first page
         iter_pages.append(1)
-        
-        # Left gap (...)
-        if page > 3:
+        if page > 3: # Left gap
             iter_pages.append(None) 
-            
         # Middle Window (2 pages before and 2 pages after current page)
         start = max(2, page - 2)
         end = min(total_pages - 1, page + 2)
         
         for i in range(start, end + 1):
             iter_pages.append(i)
-            
-        # Right gap (...)
-        if page < total_pages - 2:
+    
+        if page < total_pages - 2: #Right gap
             iter_pages.append(None)
             
         # Always add the last page
@@ -113,7 +212,7 @@ def index():
                            current_page=page,
                            total_count=total_count,
                            search_query=search_query,
-                           iter_pages=iter_pages) # Passing the new variable
+                           iter_pages=iter_pages)
 
 # ADD TRANSFER (INSERT operation)
 @transfers_bp.route('/add', methods=['POST'])
@@ -140,112 +239,40 @@ def add_transfer():
     fee = request.form.get('transfer_fee')
 
     try:
-        final_player_name = None
-        final_player_id = None
-        final_market_value = None #otomatically called from db
-
-        if player_id: #select from list
-            final_player_id = player_id
-            cursor.execute("SELECT name, market_value FROM players WHERE player_id = %s", (player_id,))
-            res = cursor.fetchone()
-            final_player_name = res['name'] if res else None
-            if res:
-                final_player_name = res['name']
-                final_market_value =res['market_value']
-
-        elif player_manual_name: #write manually
-            final_player_name = player_manual_name
-            cursor.execute("SELECT player_id, name, market_value FROM players WHERE name = %s",(player_manual_name,))
-            existing_player = cursor.fetchone()
-
-            if not existing_player: #if player name includes space before/after name
-                query = "SELECT player_id, name, market_value FROM players WHERE name LIKE %s LIMIT 1"
-                cursor.execute(query, (f"%{player_manual}%",)) 
-                existing_player = cursor.fetchone()
-
-            if existing_player:
-                final_player_id = existing_player['player_id']
-                final_market_value = existing_player['market_value']
+        #resolve player
+        final_player_name,final_player_id, final_market_value, err = resolve_entity(cursor, 'players', player_id, player_manual)
+        if err:
+            flash(f"Player Error: {err}", 'danger')
+            return redirect(url_for('transfers.index', show_add =1))
         
-                
-            else:
-                flash(f"Error: The player '{player_manual}' does not exist in db!Please add the player first.", 'danger')
-                return redirect(url_for('transfers.index'))
-
-        # from club
-        final_from_name = None
-        final_from_id = None
-        if from_club_id: #select from list
-            final_from_id = from_club_id
-            cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (from_club_id,))
-            res = cursor.fetchone()
-            final_from_name = res['name'] if res else None
-        elif from_club_manual: # manual
-            final_from_name = from_club_manual
-            final_from_id = None
-
-        elif from_club_manual:
-            cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (from_club_manual,))
-            club_match = cursor.fetchone()
-            
-            if not club_match:
-                # Try Smart Search
-                cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{from_club_manual}%",))
-                club_match = cursor.fetchone()
-            
-            if club_match:
-                final_from_id = club_match['club_id']
-                final_from_name = club_match['name']
-            else:
-                # IF NOT FOUND -> STOP AND ERROR
-                flash(f"Error: The club '{from_club_manual}' does not exist in the database.", 'danger')
-                return redirect(url_for('transfers.index'))
-
-        #to club
-        final_to_name = None
-        final_to_id = None
-
-        if to_club_id:
-            final_to_id = to_club_id
-            cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (to_club_id,))
-            res = cursor.fetchone()
-            final_to_name = res['name'] if res else None
-        elif to_club_manual:
-            final_to_name = to_club_manual
-            final_to_id = None
+        #resolve club(from club)
+        final_from_id, final_from_name, _, err = resolve_entity(cursor, 'clubs', from_club_id, from_club_manual)
+        if err:
+            flash(f"From Club Error: {err}", 'danger')
+            return redirect(url_for('transfers.index', show_add= 1))
         
-            cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (to_club_manual,))
-            club_match = cursor.fetchone()
-            
-            if not club_match:
-                # Try Smart Search
-                cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{to_club_manual}%",))
-                club_match = cursor.fetchone()
+        #resolve club (to club)
+        final_to_id, final_to_name, _, err = resolve_entity(cursor, 'clubs', to_club_id, to_club_manual)
+        if err:
+            flash(f"To Club Error: {err}", 'danger')
+            return redirect(url_for('transfers.index', show_add =1))
+        
+        # Mandatory Checks
+        missing = []
+        if not final_player_name: missing.append("Player")
+        if not final_from_name : missing.append("From Club")
+        if not final_to_name: missing.append("To Club")
+        if not date: missing.append("Date")
+        if not fee: missing.append("Fee")
 
-            if club_match:
-                final_to_id = club_match['club_id']
-                final_to_name = club_match['name']
-            else:
-                # IF NOT FOUND -> STOP AND ERROR
-                flash(f"Error: The club '{to_club_manual}' does not exist in the database.", 'danger')
-                return redirect(url_for('transfers.index'))
-
-    # Check mandatory fields: player, from club, to club, Date, Fee
-        missing_fields = []
-        if not final_player_name: missing_fields.append("Player")
-        if not final_from_name: missing_fields.append("From Club")
-        if not final_to_name: missing_fields.append("To Club")
-        if not date: missing_fields.append("Date")
-        if not fee: missing_fields.append("Fee")
-
-        if missing_fields:
-            flash(f"Error: These fields are mandatory: {', '.join(missing_fields)}", 'danger')
-            return redirect(url_for('transfers.index'))
-    
-        # fee check
-        if float(fee) <= 0:
-            flash('Transfer fee must be greater thn 0', 'danger')
-            return redirect(url_for('transfers.index'))
+        if missing:
+            flash(f"Missing fields: {', '.join(missing)}", 'danger')
+            return redirect(url_for('transfers.index', show_add =1))
+        
+        #transfer fee mandatory
+        if float(fee) < 0:
+            flash('Fee must be >= 0', 'danger')
+            return redirect(url_for('transfers.index', show_add =1))
     
         # date check 
         try:
@@ -253,7 +280,7 @@ def add_transfer():
             valid_date = datetime.strptime(date, '%Y-%m-%d')
         except ValueError:
             flash('Invalid Date Format! Please use YYYY-MM-DD (e.g., 2025-12-19).', 'danger')
-            return redirect(url_for('transfers.index'))
+            return redirect(url_for('transfers.index', show_add =1))
 
          # Query: Insert
         insert_query = """
@@ -269,16 +296,47 @@ def add_transfer():
 
         cursor.execute(insert_query, values)
         new_transfer_id = cursor.lastrowid #get last added transfer id
-        if not final_player_id and new_transfer_id:
-            print(f"[AUTO-FIX] Transfer {new_transfer_id} id matching is being done ...")
-            fix_query = """
-                UPDATE transfers t
+
+        #Auto-repair missing id problems
+        if new_transfer_id:
+            # 1. Fix Missing Player ID
+            cursor.execute("""
+                UPDATE transfers t 
                 JOIN players p ON t.player_name = p.name
-                SET t.player_id = p.player_id,
+                SET t.player_id = p.player_id, 
                     t.market_value_in_eur = IFNULL(p.market_value, 0)
-                WHERE t.transfer_id = %s
-            """
-            cursor.execute(fix_query, (new_transfer_id,))
+                WHERE t.transfer_id = %s AND t.player_id IS NULL
+            """, (new_transfer_id,))
+
+            # 2. Fix Missing From Club ID 
+            cursor.execute("""
+                UPDATE transfers t 
+                JOIN clubs c ON t.from_club_name = c.name
+                SET t.from_club_id = c.club_id
+                WHERE t.transfer_id = %s AND t.from_club_id IS NULL
+            """, (new_transfer_id,))
+
+            # 3. Fix Missing To Club ID
+            cursor.execute("""
+                UPDATE transfers t 
+                JOIN clubs c ON t.to_club_name = c.name
+                SET t.to_club_id = c.club_id
+                WHERE t.transfer_id = %s AND t.to_club_id IS NULL
+            """, (new_transfer_id,))
+
+        #Syncronization
+        #After adding new transfer, update player's current club
+        if final_player_id and final_to_id:
+            cursor.execute("UPDATE players SET current_club_id = %s WHERE player_id = %s", (final_to_id, final_player_id))
+
+        #if id does not exist, but auto-repair works and fix it, update id
+        if new_transfer_id:
+            cursor.execute("""
+                UPDATE players p
+                JOIN transfers t ON p.player_id = t.player_id
+                SET p.current_club_id = t.to_club_id
+                WHERE t.transfer_id = %s AND t.to_club_id IS NOT NULL
+            """, (new_transfer_id,))
 
         conn.commit()
         flash('Transfer added successfully!', 'success')
@@ -287,6 +345,7 @@ def add_transfer():
         conn.rollback()
         flash(f'Database Error: {e}', 'danger')
         print(f"INSERT ERROR: {e}")
+        return redirect(url_for('transfers.index', show_add=1))
 
     finally: 
         cursor.close()
@@ -364,8 +423,8 @@ def edit_transfer(transfer_id):
         try:
             player_id = request.form.get('player_id') 
 
-            from_club_id = request.form.get('from_club_id') or None
-            to_club_id = request.form.get('to_club_id') or None
+            from_club_id = request.form.get('from_club_id')
+            to_club_id = request.form.get('to_club_id')
             
             from_club_manual = request.form.get('from_club_manual', '').strip() or None
             to_club_manual = request.form.get('to_club_manual', '').strip() or None
@@ -375,56 +434,18 @@ def edit_transfer(transfer_id):
             fee = request.form.get('transfer_fee')
 
             
-            # from club
-            final_from_name = None
-            final_from_id = None
-            if from_club_id:
-                final_from_id = from_club_id
-                cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (from_club_id,))
-                res = cursor.fetchone()
-                final_from_name = res['name'] if res else None
-            
-            elif from_club_manual:
-                cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (from_club_manual,))
-                club_match = cursor.fetchone()
-                if not club_match:
-                     cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{from_club_manual}%",))
-                     club_match = cursor.fetchone()
-                
-                if club_match:
-                    final_from_id = club_match['club_id']
-                    final_from_name = club_match['name']
-                else:
-                    # IF NOT FOUND -> ERROR
-                    flash(f"Error: From Club '{from_club_manual}' not found in database.", 'danger')
-                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+            # Resolve- from club
+            final_from_id, final_from_name, _, err = resolve_entity(cursor, 'clubs', from_club_id, from_club_manual)
+            if err:
+                flash(f"From Club Error: {err}", 'danger')
+                return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id)) 
 
+            #Resolve- to club
+            final_to_id, final_to_name, _, err = resolve_entity(cursor, 'clubs', to_club_id, to_club_manual)
+            if err:
+                flash(f"To Club Error: {err}", 'danger')
+                return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
             
-            # to club
-            final_to_name = None
-            final_to_id = None
-            if to_club_id:
-                final_to_id = to_club_id
-                cursor.execute("SELECT name FROM clubs WHERE club_id = %s", (to_club_id,))
-                res = cursor.fetchone()
-                final_to_name = res['name'] if res else None
-            
-            elif to_club_manual:
-                cursor.execute("SELECT club_id, name FROM clubs WHERE name = %s", (to_club_manual,))
-                club_match = cursor.fetchone()
-                if not club_match:
-                     cursor.execute("SELECT club_id, name FROM clubs WHERE name LIKE %s LIMIT 1", (f"%{to_club_manual}%",))
-                     club_match = cursor.fetchone()
-                
-                if club_match:
-                    final_to_id = club_match['club_id']
-                    final_to_name = club_match['name']
-                else:
-                    # IF NOT FOUND -> ERROR
-                    flash(f"Error: To Club '{to_club_manual}' not found in database.", 'danger')
-                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
-
-
             # Update query
             update_query = """
                 UPDATE transfers SET
@@ -441,6 +462,22 @@ def edit_transfer(transfer_id):
             )
             
             cursor.execute(update_query, values)
+
+            #Syncronization
+            #find which player belongs to this transfer
+            cursor.execute("SELECT player_id FROM transfers WHERE transfer_id = %s", (transfer_id,))
+            t_record = cursor.fetchone()
+
+           # If player ID and the new club ID is valid, update the player's profile
+            if t_record and t_record['player_id'] and final_to_id:
+                target_player_id = t_record['player_id']
+                
+                cursor.execute("""
+                    UPDATE players 
+                    SET current_club_id = %s 
+                    WHERE player_id = %s
+                """, (final_to_id, target_player_id)) 
+
             conn.commit()
             
             flash('Transfer updated successfully!', 'success')
@@ -448,7 +485,7 @@ def edit_transfer(transfer_id):
 
         except Exception as e:
             conn.rollback()
-            flash(f"Error updating transfer: {e}", "danger")
+            flash(f"Error updating transfer: {e}", 'danger')
             return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
 
         finally:
@@ -456,7 +493,7 @@ def edit_transfer(transfer_id):
                 cursor.close()
                 conn.close()
 
-
+#AUTOCOMPLETE API 
 @transfers_bp.route('/autocomplete', methods=['GET'])
 def autocomplete():
     term = request.args.get('term', '').strip()
@@ -470,8 +507,18 @@ def autocomplete():
     
     cursor = conn.cursor(dictionary= True)
 
-    query = "SELECT name FROM players WHERE name LIKE %s LIMIT 10"
-    cursor.execute(query, (f"%{term}%",))
+    #first check string, if exists git it priority 0(on top) if no priority 1.
+    #then sort alphabetically
+    query = """
+        SELECT name FROM players 
+        WHERE name LIKE %s 
+        ORDER BY 
+            CASE WHEN name LIKE %s THEN 0 ELSE 1 END, 
+            name ASC 
+        LIMIT 10
+    """
+    #first term for searching anywhere in name, second term for checkin if it starts with term(for sorting)
+    cursor.execute(query, (f"%{term}%", f"{term}%"))
     results = cursor.fetchall()
 
     conn.close()

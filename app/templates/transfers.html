@@ -7,6 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
     
     <style>
         body { background-color: #f8f9fa; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -111,14 +112,6 @@
 
 <div class="container-fluid px-4 py-5">
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }} shadow-sm border-0 rounded-3 mb-4">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
     <div class="mb-4">
         <a href="/" class="btn-home"><i class="fas fa-arrow-left"></i> Return to Home</a>
     </div>
@@ -152,7 +145,7 @@
                     <i class="fas fa-plus-circle me-2 text-success"></i> Add New Transfer
                 </button>
             </h2>
-            <div id="collapseForm" class="accordion-collapse collapse" data-bs-parent="#accordionAdd">
+            <div id="collapseForm" class="accordion-collapse collapse {{ 'show' if request.args.get('show_add') else '' }}" data-bs-parent="#accordionAdd">
                 <div class="accordion-body bg-light p-4">
                     <form action="{{ url_for('transfers.add_transfer') }}" method="POST">
                         <div class="row g-3">
@@ -168,6 +161,7 @@
                                 </div>
                                 <input type="text" name="player_manual" class="form-control form-control-sm mt-1" placeholder="Or type name manually...">
                             </div>
+                            
                             <div class="col-md-4">
                                 <label class="form-label-sm">From Club</label>
                                 <select name="from_club_id" class="form-select form-select-sm mb-1">
@@ -178,6 +172,7 @@
                                 </select>
                                 <input type="text" name="from_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
                             </div>
+
                             <div class="col-md-4">
                                 <label class="form-label-sm">To Club</label>
                                 <select name="to_club_id" class="form-select form-select-sm mb-1">
@@ -188,6 +183,7 @@
                                 </select>
                                 <input type="text" name="to_club_manual" class="form-control form-select-sm" placeholder="Or type manually...">
                             </div>
+
                             <div class="col-md-4">
                                 <label class="form-label-sm">Date</label>
                                 <input type="text" name="transfer_date" class="form-control form-control-sm" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" required>
@@ -276,8 +272,8 @@
                             <form action="{{ url_for('transfers.delete_transfer', transfer_id=t.transfer_id) }}" 
                                   method="POST" 
                                   style="display:inline;"
-                                  onsubmit="return confirm('Are you sure you want to delete this transfer?');">
-                                <button type="submit" class="btn btn-link text-danger p-0" title="Delete">
+                                  class="delete-form">
+                                <button type="button" class="btn btn-link text-danger p-0" title="Delete" onclick="confirmDelete(this)">
                                     <i class="fas fa-trash-alt"></i>
                                 </button>
                             </form>
@@ -297,7 +293,6 @@
 
         <nav aria-label="Page navigation" class="mt-4 pt-3 border-top">
             <ul class="pagination justify-content-center mb-0">
-                
                 <li class="page-item {% if current_page == 1 %}disabled{% endif %}">
                     <a class="page-link border-0 text-success fw-bold" 
                        href="{{ url_for('transfers.index', page=current_page-1, search=search_query) }}">
@@ -332,7 +327,6 @@
                         <i class="fas fa-chevron-right"></i>
                     </a>
                 </li>
-
             </ul>
         </nav>
 
@@ -343,23 +337,91 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script src="https://code.jquery.com/ui/1.13.2/jquery-ui.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script id="server-data" type="application/json">
+{
+    "messages": {{ get_flashed_messages(with_categories=true) | tojson | safe }},
+    "autocompleteUrl": {{ url_for('transfers.autocomplete') | tojson | safe }}
+}
+</script>
 
 <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const dataElement = document.getElementById('server-data');
+        let serverData = { messages: [], autocompleteUrl: '' };
+        
+        if (dataElement) {
+            serverData = JSON.parse(dataElement.textContent);
+        }
+
+        if (serverData.messages && serverData.messages.length > 0) {
+            serverData.messages.forEach(function(item) {
+                const category = item[0];
+                const message = item[1];
+                
+                var swalConfig = {
+                    html: message,
+                    confirmButtonColor: '#198754',
+                };
+
+                if (category === 'danger') {
+                    swalConfig.icon = 'error';
+                    swalConfig.title = 'Error!';
+                    swalConfig.showConfirmButton = true;
+                    swalConfig.confirmButtonText = 'OK';
+                } 
+                else if (category === 'success') {
+                    swalConfig.icon = 'success';
+                    swalConfig.title = 'Success!';
+                    swalConfig.showConfirmButton = false;
+                    swalConfig.timer = 2000;
+                    swalConfig.timerProgressBar = true;
+                } 
+                else {
+                    swalConfig.icon = 'info';
+                    swalConfig.title = 'Info';
+                    swalConfig.showConfirmButton = true;
+                }
+                
+                Swal.fire(swalConfig);
+            });
+        }
+
+        if ($("#player-search").length > 0) {
+            $("#player-search").autocomplete({
+                source: serverData.autocompleteUrl,
+                minLength: 2,
+                select: function(event, ui) {
+                    $(this).val(ui.item.value);
+                    $(this).closest("form").submit();
+                }
+            });
+        }
+    });
+
     $(document).ready(function() {
         var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'))
         var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
             return new bootstrap.Popover(popoverTriggerEl)
         });
+    });
 
-        $("#player-search").autocomplete({
-            source: "{{ url_for('transfers.autocomplete') }}",
-            minLength: 2,
-            select: function(event, ui) {
-                $(this).val(ui.item.value);
-                $(this).closest("form").submit();
+    function confirmDelete(btn) {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc3545',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Yes, delete it!'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $(btn).closest('form').submit();
             }
         });
-    });
+    }
 </script>
 
 </body>

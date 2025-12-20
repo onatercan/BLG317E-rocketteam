@@ -5,6 +5,8 @@
     <title>Edit Transfer</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    
     <style>
         body { background-color: #f8f9fa; font-family: 'Segoe UI', sans-serif; }
         
@@ -15,20 +17,19 @@
             padding: 40px; 
             border-radius: 16px; 
             box-shadow: 0 10px 30px rgba(0,0,0,0.08); 
-            border-top: 5px solid #198754; /* Green top border for theme consistency */
+            border-top: 5px solid #198754;
         }
         
         .form-label-sm { font-weight: 700; color: #6c757d; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
         
-        /* Profile Image Styles - BIGGER SIZE */
         .profile-img-container {
-            width: 180px;  /* Increased from 120px */
-            height: 180px; /* Increased from 120px */
+            width: 180px;
+            height: 180px;
             margin: 0 auto 20px;
             border-radius: 50%;
             overflow: hidden;
             border: 5px solid #fff;
-            box-shadow: 0 5px 15px rgba(25, 135, 84, 0.2); /* Greenish shadow */
+            box-shadow: 0 5px 15px rgba(25, 135, 84, 0.2);
             background-color: #e9ecef;
             display: flex;
             align-items: center;
@@ -43,15 +44,6 @@
 <body>
 
 <div class="container">
-    
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }} mt-3 shadow-sm rounded-3">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
     <div class="edit-card">
         
         <div class="text-center">
@@ -138,6 +130,58 @@
         </form>
     </div>
 </div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script id="flash-messages-data" type="application/json">
+    {{ get_flashed_messages(with_categories=true) | tojson | safe }}
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. JSON verisini HTML'den çek
+        const flashElement = document.getElementById('flash-messages-data');
+        
+        if (flashElement) {
+            // 2. Veriyi parse et (Python listesini JS arrayine çevirir)
+            const messages = JSON.parse(flashElement.textContent);
+            
+            // 3. Döngüyü SAF JAVASCRIPT ile kur (Jinja loop'u yerine)
+            messages.forEach(function(item) {
+                const category = item[0];
+                const message = item[1];
+                
+                var swalConfig = {
+                    html: message,
+                    confirmButtonColor: '#198754',
+                };
+
+                if (category === 'danger') {
+                    swalConfig.icon = 'error';
+                    swalConfig.title = 'Error!';
+                    swalConfig.showConfirmButton = true;
+                    swalConfig.confirmButtonText = 'OK';
+                } 
+                else if (category === 'success') {
+                    swalConfig.icon = 'success';
+                    swalConfig.title = 'Success!';
+                    swalConfig.showConfirmButton = false;
+                    swalConfig.timer = 2000;
+                    swalConfig.timerProgressBar = true;
+                } 
+                else {
+                    swalConfig.icon = 'info';
+                    swalConfig.title = 'Info';
+                    swalConfig.showConfirmButton = true;
+                }
+                
+                Swal.fire(swalConfig);
+            });
+        }
+    });
+</script>
 
 </body>
 </html>
