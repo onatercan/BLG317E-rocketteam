@@ -100,6 +100,8 @@ def get_games():
             "competition": "g.competition_id",
             "home_goals": "g.home_club_goals",
             "away_goals": "g.away_club_goals",
+            "stadium": "g.stadium",
+            "attendance": "g.attendance",
         }
         sort_col = sort_map.get(sort, "g.date")
         if sort_col == "g.home_club_goals":
@@ -123,7 +125,8 @@ def get_games():
                 g.game_id, g.date, 
                 g.home_club_id, g.away_club_id,
                 hc.name AS home_club, ac.name AS away_club, 
-                g.home_club_goals, g.away_club_goals, g.season, g.competition_id
+                g.home_club_goals, g.away_club_goals, g.season, g.competition_id,
+                g.stadium, g.attendance
             FROM Games g
             JOIN Clubs hc ON g.home_club_id = hc.club_id
             JOIN Clubs ac ON g.away_club_id = ac.club_id
