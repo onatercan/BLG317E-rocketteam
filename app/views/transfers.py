@@ -61,19 +61,17 @@ def resolve_entity(cursor, table, id_input, manual_input):
     Returns: (Name, ID, MarketValue, Error)
     """
     
-    # Gelen inputları string'e zorla ve temizle (AttributeError koruması)
+    # Attribute Error protection
     s_manual = str(manual_input).strip() if manual_input is not None else ""
     s_id = str(id_input).strip() if id_input is not None else ""
 
-    # Conflict Check (Hem listeden seçip hem manuel yazmışsa)
+    # Conflict Check - both type manually and select from db
     if s_manual and s_id:
-        # Eğer ID kısmı bir sayı ise çakışma var demektir
         if s_id.isdigit():
             return None, None, 0, f"Please select from the list OR type manually, not both for {table}."
 
     # 1. Look for Manual Input
     if s_manual:
-        # find_entity (ID, Name, Value, Err) döner, biz bunu (Name, ID..) yapacağız.
         fid, fname, fval, err = find_entity(cursor, table, s_manual)
         if err: return None, None, 0, err
         return fname, fid, fval, None # SWAP: Name first
@@ -81,12 +79,11 @@ def resolve_entity(cursor, table, id_input, manual_input):
     # 2. Look for ID Input (Dropdown)
     if s_id:
         if not s_id.isdigit():
-            # Eğer dropdown'dan isim geldiyse (nadir durum)
             fid, fname, fval, err = find_entity(cursor, table, s_id)
             if err: return None, None, 0, err
             return fname, fid, fval, None
 
-        # Doğrudan ID ile sorgula
+        # check via id directly
         pk_col = 'player_id' if table == 'players' else 'club_id'
         query = f"SELECT * FROM {table} WHERE {pk_col} = %s"
         cursor.execute(query, (int(s_id),)) # int() casting is safe here
@@ -100,29 +97,6 @@ def resolve_entity(cursor, table, id_input, manual_input):
 
     return None, None, 0, None
 
-
-#Helper func for updating current club in players table w.r.t new transfer
-#NOT USED YET !
-def get_transfers_in_date_range(start_date_str, end_date_str):
-    """
-    Fetches transfers between two dates using Raw SQL.
-    
-    Args:
-        start_date_str (str): Start date from form (format: 'YYYY-MM-DD').
-        end_date_str (str): End date from form (format: 'YYYY-MM-DD').
-    
-    Returns:
-        list: List of transfers (dictionaries or tuples depending on your DB config).
-    """
-    
-    # 1. Convert string inputs to datetime objects
-    # HTML forms return dates as strings like '2023-01-01', we need to convert them.
-    try:
-        start_date = datetime.strptime(start_date_str, '%Y-%m-%d').date()
-        end_date = datetime.strptime(end_date_str, '%Y-%m-%d').date()
-    except ValueError:
-        # Handle invalid date format if necessary
-        return None
 
 # LISTING PAGE (SELECT Operation)
 @transfers_bp.route('/', methods=['GET'])
@@ -326,8 +300,17 @@ def add_transfer():
 
         # Sync: Auto-Update Player's club
         if final_player_id and final_to_id:
-            cursor.execute("UPDATE players SET current_club_id = %s WHERE player_id = %s", (final_to_id, final_player_id))
+            #check tranfer date is new or not
+            try:
+                transfer_date_obj = datetime.strptime(date, '%Y-%m-%d').date()
+                today_date = datetime.now().date()
 
+                if transfer_date_obj >= today_date:
+                    cursor.execute("UPDATE players SET current_club_id = %s WHERE player_id = %s", (final_to_id, final_player_id))
+                else:
+                    print(f"INFO: Player's current club NOT updated because transfer date ({date}) is in the past.")
+            except ValueError:
+                pass
         conn.commit()
         flash('Transfer added successfully!', 'success')
 
@@ -484,12 +467,21 @@ def edit_transfer(transfer_id):
            # If player ID and the new club ID is valid, update the player's profile
             if t_record and t_record['player_id'] and final_to_id:
                 target_player_id = t_record['player_id']
-                
-                cursor.execute("""
-                    UPDATE players 
-                    SET current_club_id = %s 
-                    WHERE player_id = %s
-                """, (final_to_id, target_player_id)) 
+                try:
+                    transfer_date_obj = datetime.strptime(date, '%Y-%m-%d').date()
+                    today_date = datetime.now().date()
+                #check transfer date, if it is new update else do nothing
+                    if transfer_date_obj >= today_date:
+                        cursor.execute("""
+                            UPDATE players 
+                            SET current_club_id = %s 
+                            WHERE player_id = %s
+                        """, (final_to_id, target_player_id))
+                    else:
+                        print(f"INFO: Player's current club NOT updated because transfer date ({date}) is in the past.")
+
+                except ValueError:
+                    print(f"ERROR: Date parsing failed for {date}")
 
             conn.commit()
             
