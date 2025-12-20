@@ -241,6 +241,8 @@
                                     <th class="sortable" data-sort="home_goals">Score</th>
                                     <th class="sortable" data-sort="season">Season</th>
                                     <th class="sortable" data-sort="competition">Competition</th>
+                                    <th class="sortable" data-sort="stadium">Stadium</th>
+                                    <th class="sortable" data-sort="attendance">Attendance</th>
                                     <th>Actions</th>
                                 </tr>
                             </thead>
@@ -258,7 +260,7 @@
                             </div>
                             <div class="text-muted small mt-2" id="games-page-info"></div>
                         </div>
-                        <div id="h2h-panel" class="card shadow-sm d-none" style="min-width: 400px; max-width: 500px;">
+                        <div id="h2h-panel" class="card shadow-sm d-none" style="min-width: 450px; max-width: 500px;">
                             <div class="card-header d-flex justify-content-between align-items-center">
                                 <div>
                                     <div class="fw-semibold" id="h2h-title">Head-to-head</div>
@@ -478,6 +480,8 @@
                         <td>${game.home_club_goals} - ${game.away_club_goals}</td>
                         <td>${game.season}</td>
                         <td>${game.competition_id || ''}</td>
+                        <td>${game.stadium || ''}</td>
+                        <td>${game.attendance != null ? game.attendance : ''}</td>
                         <td>
                             <button class="btn btn-sm btn-info update-btn" data-id="${game.game_id}">Update</button>
                             <button class="btn btn-sm btn-danger delete-btn" data-id="${game.game_id}">Delete</button>
@@ -577,10 +581,17 @@
                 const awayGoals = toNum(s.away_goals);
                 const avgGoals = toNum(s.avg_goals);
                 const avgAttendance = toNum(s.avg_attendance);
-                const summaryText = matches
-                    ? `${meta.homeName} wins: ${homeWins}, ${meta.awayName} wins: ${awayWins}, Draws: ${draws}. Goals ${homeGoals} - ${awayGoals}. Avg goals: ${avgGoals.toFixed(2)}.`
-                    : 'No head-to-head matches found.';
-                h2hSummary.textContent = summaryText;
+                        
+                const summaryLines = matches                                                                                                                                                                            
+                ? [                                                                                                                                                                                                   
+                    `${meta.homeName}: ${homeWins} wins`,                                                                                                                                                             
+                    `${meta.awayName}: ${awayWins} wins`,                                                                                                                                                             
+                    `Draws: ${draws}`,                                                                                                                                                                                
+                    `Goals: ${homeGoals} - ${awayGoals}`,
+                    `Avg goals: ${avgGoals.toFixed(2)}`                                                                                                                                                               
+                ]                                                                                                                                                                                                   
+                : ['No head-to-head matches found.'];                                                                                                                                                                 
+                h2hSummary.innerHTML = summaryLines.map(l => `<div>${l}</div>`).join('');
 
                 if (h2hAttendance) {
                     const att = matches ? `Avg attendance: ${fmtInt(avgAttendance)}` : 'Avg attendance: N/A';
