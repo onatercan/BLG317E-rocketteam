@@ -56,46 +56,53 @@ def find_entity(cursor, table, name_input):
 #Helper func is used to unified validation logic for add and update operations
 # if manual input exists, it takes precedence. if no manual input checks dropdown ids. 
 def resolve_entity(cursor, table, id_input, manual_input):
-    if id_input and manual_input:
-        # If id_input is numeric, it's a conflict.
-        if str(id_input).isdigit():
-            return None, None, 0, f"Please select from the list OR type manually, not both for {table}."
-        
-    search_name = None
-    target_id = None
-
-
-    if manual_input:
-        search_name = manual_input
+    """
+    Guarantees Safe String Handling.
+    Returns: (Name, ID, MarketValue, Error)
+    """
     
-    elif id_input:
-        if str(id_input).isdigit():
-            target_id = id_input
-        else:
-            search_name = id_input
+    # Gelen inputları string'e zorla ve temizle (AttributeError koruması)
+    s_manual = str(manual_input).strip() if manual_input is not None else ""
+    s_id = str(id_input).strip() if id_input is not None else ""
 
-    #Search by name to find id
-    if search_name:
-        fid, fname, fval, err = find_entity(cursor, table, search_name)
-        if err:
-            return None, None, 0, err
-        return fid, fname, fval, None
+    # Conflict Check (Hem listeden seçip hem manuel yazmışsa)
+    if s_manual and s_id:
+        # Eğer ID kısmı bir sayı ise çakışma var demektir
+        if s_id.isdigit():
+            return None, None, 0, f"Please select from the list OR type manually, not both for {table}."
 
-    # Search by id (direct lookup)
-    if target_id:
-        query = f"SELECT * FROM {table} WHERE {'player_id' if table == 'players' else 'club_id'} = %s"
-        cursor.execute(query, (target_id,))
+    # 1. Look for Manual Input
+    if s_manual:
+        # find_entity (ID, Name, Value, Err) döner, biz bunu (Name, ID..) yapacağız.
+        fid, fname, fval, err = find_entity(cursor, table, s_manual)
+        if err: return None, None, 0, err
+        return fname, fid, fval, None # SWAP: Name first
+
+    # 2. Look for ID Input (Dropdown)
+    if s_id:
+        if not s_id.isdigit():
+            # Eğer dropdown'dan isim geldiyse (nadir durum)
+            fid, fname, fval, err = find_entity(cursor, table, s_id)
+            if err: return None, None, 0, err
+            return fname, fid, fval, None
+
+        # Doğrudan ID ile sorgula
+        pk_col = 'player_id' if table == 'players' else 'club_id'
+        query = f"SELECT * FROM {table} WHERE {pk_col} = %s"
+        cursor.execute(query, (int(s_id),)) # int() casting is safe here
         res = cursor.fetchone()
-        
+
         if res:
-            #return the Integer ID, The Name, and Value
-            return target_id, res['name'], res.get('market_value', 0), None
+            # RETURN: Name, ID, Value, None
+            return res['name'], res[pk_col], res.get('market_value', 0), None
         else:
-            return None, None, 0, f"Selected ID {target_id} not found in {table}."
+            return None, None, 0, f"ID {s_id} not found in {table}."
 
     return None, None, 0, None
 
+
 #Helper func for updating current club in players table w.r.t new transfer
+#NOT USED YET !
 def get_transfers_in_date_range(start_date_str, end_date_str):
     """
     Fetches transfers between two dates using Raw SQL.
@@ -220,69 +227,89 @@ def add_transfer():
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
 
-    # Get data 
-    player_id_input = request.form.get('player_id')
-    player_manual = request.form.get('player_manual', '').strip()
-    
-    player_id = player_id_input if player_id_input else None
-    # for manual name typing
-    player_manual_name = player_manual if player_manual else None
-
-    from_club_id = request.form.get('from_club_id') or None
-    to_club_id = request.form.get('to_club_id') or None
-    
-    from_club_manual = request.form.get('from_club_manual', '').strip() or None
-    to_club_manual = request.form.get('to_club_manual', '').strip() or None
-
-    date = request.form.get('transfer_date')
-    season = request.form.get('transfer_season')
-    fee = request.form.get('transfer_fee')
-
     try:
-        #resolve player
-        final_player_name,final_player_id, final_market_value, err = resolve_entity(cursor, 'players', player_id, player_manual)
+        # Get data safely: STR conversion prevents 'int' has no strip error
+        
+        # Player Data
+        raw_p_id = request.form.get('player_id')
+        player_id_input = str(raw_p_id).strip() if raw_p_id is not None else None
+        
+        raw_p_manual = request.form.get('player_manual')
+        player_manual = str(raw_p_manual).strip() if raw_p_manual is not None else None
+
+        # Clubs Data
+        raw_from_id = request.form.get('from_club_id')
+        from_club_id = str(raw_from_id).strip() if raw_from_id is not None else None
+        
+        raw_to_id = request.form.get('to_club_id')
+        to_club_id = str(raw_to_id).strip() if raw_to_id is not None else None
+
+        raw_from_manual = request.form.get('from_club_manual')
+        from_club_manual = str(raw_from_manual).strip() if raw_from_manual is not None else None
+
+        raw_to_manual = request.form.get('to_club_manual')
+        to_club_manual = str(raw_to_manual).strip() if raw_to_manual is not None else None
+
+        # Other Fields
+        date = request.form.get('transfer_date')
+        season = request.form.get('transfer_season')
+        fee = request.form.get('transfer_fee')
+
+        #  Resolve Player
+        final_player_name, final_player_id, final_market_value, err = resolve_entity(
+            cursor, 'players', player_id_input, player_manual
+        )
         if err:
             flash(f"Player Error: {err}", 'danger')
-            return redirect(url_for('transfers.index', show_add =1))
-        
-        #resolve club(from club)
-        final_from_id, final_from_name, _, err = resolve_entity(cursor, 'clubs', from_club_id, from_club_manual)
+            return redirect(url_for('transfers.index', show_add=1))
+
+        # Resolve From Club
+        final_from_name, final_from_id, _, err = resolve_entity(
+            cursor, 'clubs', from_club_id, from_club_manual
+        )
         if err:
             flash(f"From Club Error: {err}", 'danger')
-            return redirect(url_for('transfers.index', show_add= 1))
-        
-        #resolve club (to club)
-        final_to_id, final_to_name, _, err = resolve_entity(cursor, 'clubs', to_club_id, to_club_manual)
+            return redirect(url_for('transfers.index', show_add=1))
+
+        # Resolve To Club
+        final_to_name, final_to_id, _, err = resolve_entity(
+            cursor, 'clubs', to_club_id, to_club_manual
+        )
         if err:
             flash(f"To Club Error: {err}", 'danger')
-            return redirect(url_for('transfers.index', show_add =1))
-        
-        # Mandatory Checks
+            return redirect(url_for('transfers.index', show_add=1))
+
+
+        # if from club and to club same, it fails
+        if final_from_name and final_to_name:
+            if final_from_name.strip().lower() == final_to_name.strip().lower():
+                flash('Transfer failed: From Club and To Club cannot be the same.', 'danger')
+                return redirect(url_for('transfers.index', show_add=1))
+
+        # mandatory check
         missing = []
         if not final_player_name: missing.append("Player")
-        if not final_from_name : missing.append("From Club")
+        if not final_from_name: missing.append("From Club")
         if not final_to_name: missing.append("To Club")
         if not date: missing.append("Date")
         if not fee: missing.append("Fee")
 
         if missing:
             flash(f"Missing fields: {', '.join(missing)}", 'danger')
-            return redirect(url_for('transfers.index', show_add =1))
-        
-        #transfer fee mandatory
+            return redirect(url_for('transfers.index', show_add=1))
+
         if float(fee) < 0:
             flash('Fee must be >= 0', 'danger')
-            return redirect(url_for('transfers.index', show_add =1))
-    
-        # date check 
-        try:
-            # Try to parse the string into a date object
-            valid_date = datetime.strptime(date, '%Y-%m-%d')
-        except ValueError:
-            flash('Invalid Date Format! Please use YYYY-MM-DD (e.g., 2025-12-19).', 'danger')
-            return redirect(url_for('transfers.index', show_add =1))
+            return redirect(url_for('transfers.index', show_add=1))
 
-         # Query: Insert
+        # date format check
+        try:
+            datetime.strptime(date, '%Y-%m-%d')
+        except ValueError:
+            flash('Invalid Date Format! Use YYYY-MM-DD.', 'danger')
+            return redirect(url_for('transfers.index', show_add=1))
+
+        # insert query
         insert_query = """
             INSERT INTO transfers (
                 player_id, from_club_id, to_club_id, transfer_date, transfer_season, 
@@ -291,63 +318,28 @@ def add_transfer():
             ) 
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
-        values= (final_player_id, from_club_id, to_club_id, date, season, fee, final_market_value,
-                 final_player_name, final_from_name, final_to_name)
+        values = (final_player_id, final_from_id, final_to_id, date, season, fee, final_market_value,
+                  final_player_name, final_from_name, final_to_name)
 
         cursor.execute(insert_query, values)
-        new_transfer_id = cursor.lastrowid #get last added transfer id
+        new_transfer_id = cursor.lastrowid
 
-        #Auto-repair missing id problems
-        if new_transfer_id:
-            # 1. Fix Missing Player ID
-            cursor.execute("""
-                UPDATE transfers t 
-                JOIN players p ON t.player_name = p.name
-                SET t.player_id = p.player_id, 
-                    t.market_value_in_eur = IFNULL(p.market_value, 0)
-                WHERE t.transfer_id = %s AND t.player_id IS NULL
-            """, (new_transfer_id,))
-
-            # 2. Fix Missing From Club ID 
-            cursor.execute("""
-                UPDATE transfers t 
-                JOIN clubs c ON t.from_club_name = c.name
-                SET t.from_club_id = c.club_id
-                WHERE t.transfer_id = %s AND t.from_club_id IS NULL
-            """, (new_transfer_id,))
-
-            # 3. Fix Missing To Club ID
-            cursor.execute("""
-                UPDATE transfers t 
-                JOIN clubs c ON t.to_club_name = c.name
-                SET t.to_club_id = c.club_id
-                WHERE t.transfer_id = %s AND t.to_club_id IS NULL
-            """, (new_transfer_id,))
-
-        #Syncronization
-        #After adding new transfer, update player's current club
+        # Sync: Auto-Update Player's club
         if final_player_id and final_to_id:
             cursor.execute("UPDATE players SET current_club_id = %s WHERE player_id = %s", (final_to_id, final_player_id))
-
-        #if id does not exist, but auto-repair works and fix it, update id
-        if new_transfer_id:
-            cursor.execute("""
-                UPDATE players p
-                JOIN transfers t ON p.player_id = t.player_id
-                SET p.current_club_id = t.to_club_id
-                WHERE t.transfer_id = %s AND t.to_club_id IS NOT NULL
-            """, (new_transfer_id,))
 
         conn.commit()
         flash('Transfer added successfully!', 'success')
 
     except Exception as e:
         conn.rollback()
+        import traceback
+        traceback.print_exc() 
         flash(f'Database Error: {e}', 'danger')
         print(f"INSERT ERROR: {e}")
         return redirect(url_for('transfers.index', show_add=1))
 
-    finally: 
+    finally:
         cursor.close()
         conn.close()
 
@@ -421,13 +413,23 @@ def edit_transfer(transfer_id):
     # Post Request
     elif request.method == 'POST':
         try:
-            player_id = request.form.get('player_id') 
+          # Player ID
+            raw_p_id = request.form.get('player_id')
+            player_id = str(raw_p_id).strip() if raw_p_id is not None else None
 
-            from_club_id = request.form.get('from_club_id')
-            to_club_id = request.form.get('to_club_id')
+            # From Club Data
+            raw_from_id = request.form.get('from_club_id')
+            from_club_id = str(raw_from_id).strip() if raw_from_id is not None else None
             
-            from_club_manual = request.form.get('from_club_manual', '').strip() or None
-            to_club_manual = request.form.get('to_club_manual', '').strip() or None
+            raw_from_manual = request.form.get('from_club_manual')
+            from_club_manual = str(raw_from_manual).strip() if raw_from_manual is not None else None
+
+            # To Club Data
+            raw_to_id = request.form.get('to_club_id')
+            to_club_id = str(raw_to_id).strip() if raw_to_id is not None else None
+            
+            raw_to_manual = request.form.get('to_club_manual')
+            to_club_manual = str(raw_to_manual).strip() if raw_to_manual is not None else None
 
             date = request.form.get('transfer_date')
             season = request.form.get('transfer_season')
@@ -435,17 +437,28 @@ def edit_transfer(transfer_id):
 
             
             # Resolve- from club
-            final_from_id, final_from_name, _, err = resolve_entity(cursor, 'clubs', from_club_id, from_club_manual)
+            final_from_name, final_from_id, _, err = resolve_entity(cursor, 'clubs', from_club_id, from_club_manual)
             if err:
                 flash(f"From Club Error: {err}", 'danger')
                 return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id)) 
 
             #Resolve- to club
-            final_to_id, final_to_name, _, err = resolve_entity(cursor, 'clubs', to_club_id, to_club_manual)
+            final_to_name, final_to_id, _, err = resolve_entity(cursor, 'clubs', to_club_id, to_club_manual)
             if err:
                 flash(f"To Club Error: {err}", 'danger')
                 return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+            #ıf from club and to club same, it gives fail
+            if final_from_id and final_to_id:
+                if final_from_id == final_to_id:
+                    flash('Update failed: From Club and To Club cannot be the same.', 'warning')
+                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
             
+            # If club name written manually, check it
+            elif final_from_name and final_to_name:
+                if final_from_name.strip().lower() == final_to_name.strip().lower():
+                    flash('Update failed: From Club and To Club cannot be the same.', 'warning')
+                    return redirect(url_for('transfers.edit_transfer', transfer_id=transfer_id))
+
             # Update query
             update_query = """
                 UPDATE transfers SET
