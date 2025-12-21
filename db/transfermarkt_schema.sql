@@ -106,5 +106,11 @@ CREATE TABLE Transfers (
 -- Sets engine to InnoDB for Foreign Key support 
 -- charset to utf8mb4 for special characters.
 
-
-
+-- Alter Clubs table with foreign key from Competitions table
+ALTER TABLE Clubs 
+ADD COLUMN competition_id VARCHAR(10),
+ADD CONSTRAINT fk_clubs_competition 
+    FOREIGN KEY (competition_id) 
+    REFERENCES Competitions(competition_id)
+    ON DELETE SET NULL 
+    ON UPDATE CASCADE;
