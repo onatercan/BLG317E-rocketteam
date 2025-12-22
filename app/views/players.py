@@ -446,25 +446,12 @@ def player_detail(player_id):
             except Error as e:
                 print(f"Error fetching league average market value: {e}")
         
-        # COMPLEX QUERY: Transfer History (4+ tables, LEFT JOIN)
-        # This query joins: Transfers, Players, Clubs (from), Clubs (to), Competitions (from), Competitions (to)
+        # Transfer History Query
         try:
             # Get player name for matching
             player_name = player.get('name', '')
             
-            # First, let's try a simple query to see what transfers exist for this player
-            debug_query = """
-                SELECT COUNT(*) as count, 
-                       GROUP_CONCAT(DISTINCT t.player_name) as player_names,
-                       GROUP_CONCAT(DISTINCT t.player_id) as player_ids
-                FROM transfers t
-                WHERE t.player_id = %s OR t.player_name LIKE %s
-            """
-            cursor.execute(debug_query, (player_id, f"%{player_name}%"))
-            debug_result = cursor.fetchone()
-            print(f"DEBUG: Simple query result: {debug_result}")
-            
-            # Now the full query - removed competition_id references
+            # Simple query - directly from transfers table
             transfer_history_query = """
                 SELECT 
                     t.transfer_id,
@@ -474,36 +461,17 @@ def player_detail(player_id):
                     t.market_value_in_eur,
                     t.from_club_name,
                     t.to_club_name,
-                    c_from.club_id AS from_club_id,
-                    c_from.name AS from_club_name_official,
-                    c_to.club_id AS to_club_id,
-                    c_to.name AS to_club_name_official,
-                    t.player_name,
-                    p.name AS player_name_from_players
+                    t.from_club_id,
+                    t.to_club_id,
+                    t.player_name
                 FROM transfers t
-                LEFT JOIN players p ON t.player_id = p.player_id
-                LEFT JOIN clubs c_from ON t.from_club_id = c_from.club_id
-                LEFT JOIN clubs c_to ON t.to_club_id = c_to.club_id
-                WHERE (t.player_id = %s OR p.player_id = %s OR t.player_name LIKE %s)
+                WHERE t.player_id = %s OR t.player_name LIKE %s
                 ORDER BY 
                     COALESCE(t.transfer_date, '1900-01-01') DESC,
                     t.transfer_season DESC
             """
-            cursor.execute(transfer_history_query, (player_id, player_id, f"%{player_name}%"))
+            cursor.execute(transfer_history_query, (player_id, f"%{player_name}%"))
             transfer_history = cursor.fetchall()
-            
-            # Debug: Print results
-            print(f"DEBUG: Player ID: {player_id}, Player Name: '{player_name}'")
-            print(f"DEBUG: Found {len(transfer_history)} transfers")
-            if transfer_history:
-                print(f"DEBUG: First transfer ID: {transfer_history[0].get('transfer_id')}")
-                print(f"DEBUG: First transfer player_name: {transfer_history[0].get('player_name')}")
-            else:
-                print(f"DEBUG: No transfers found. Checking if any transfers exist in table...")
-                check_query = "SELECT COUNT(*) as total FROM transfers"
-                cursor.execute(check_query)
-                total_transfers = cursor.fetchone()
-                print(f"DEBUG: Total transfers in table: {total_transfers.get('total', 0)}")
         except Error as e:
             print(f"Error fetching transfer history: {e}")
             import traceback

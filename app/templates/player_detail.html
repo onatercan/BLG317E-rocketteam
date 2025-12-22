@@ -477,24 +477,14 @@
                                 <span class="badge bg-secondary">{{ transfer.transfer_season }}</span>
                             </td>
                             <td>
-                                {% if transfer.from_club_name_official %}
-                                    <strong>{{ transfer.from_club_name_official }}</strong>
-                                    {% if transfer.from_country_name %}
-                                        <br><small class="text-muted">{{ transfer.from_country_name }}</small>
-                                    {% endif %}
-                                {% elif transfer.from_club_name %}
+                                {% if transfer.from_club_name %}
                                     {{ transfer.from_club_name }}
                                 {% else %}
                                     <span class="text-muted">Unknown</span>
                                 {% endif %}
                             </td>
                             <td>
-                                {% if transfer.to_club_name_official %}
-                                    <strong>{{ transfer.to_club_name_official }}</strong>
-                                    {% if transfer.to_country_name %}
-                                        <br><small class="text-muted">{{ transfer.to_country_name }}</small>
-                                    {% endif %}
-                                {% elif transfer.to_club_name %}
+                                {% if transfer.to_club_name %}
                                     {{ transfer.to_club_name }}
                                 {% else %}
                                     <span class="text-muted">Unknown</span>
