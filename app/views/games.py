@@ -216,8 +216,8 @@ def head_to_head():
                 ) AS home_wins,
                 SUM(
                     CASE 
-                        WHEN (g.home_club_id = %s AND g.home_club_goals < g.away_club_goals)
-                          OR (g.away_club_id = %s AND g.away_club_goals < g.home_club_goals)
+                        WHEN (g.home_club_id = %s AND g.home_club_goals > g.away_club_goals)
+                          OR (g.away_club_id = %s AND g.away_club_goals > g.home_club_goals)
                         THEN 1 ELSE 0 END
                 ) AS away_wins,
                 SUM(CASE WHEN g.home_club_goals = g.away_club_goals THEN 1 ELSE 0 END) AS draws,
