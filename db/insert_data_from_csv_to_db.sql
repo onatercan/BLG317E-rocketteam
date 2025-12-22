@@ -177,9 +177,13 @@ IGNORE 1 ROWS
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Normalize country names: Turkey -> Türkiye
+SET SQL_SAFE_UPDATES = 0;
+
 UPDATE Players 
 SET country_of_citizenship = 'Türkiye' 
 WHERE country_of_citizenship = 'Turkey';
+
+SET SQL_SAFE_UPDATES = 1;
 
 -- Confirm status
 SHOW VARIABLES LIKE 'foreign_key_checks';
