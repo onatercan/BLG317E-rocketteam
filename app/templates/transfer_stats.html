@@ -47,6 +47,18 @@
             color: white;
             padding: 15px;
         }
+
+        /* NEW: High Rollers Card Style */
+        .card-high-rollers {
+            border: none;
+            border-top: 4px solid #d4af37; /* Gold border */
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        .header-high-rollers {
+            background: linear-gradient(135deg, #d4af37, #aa8c2c); /* Gold gradient */
+            color: white;
+            padding: 15px;
+        }
         
         .rank-circle {
             display: inline-block;
@@ -82,6 +94,9 @@
         }
         .text-theme-green {
             color: #2e7d32;
+        }
+        .text-theme-gold {
+            color: #b8860b;
         }
 
         /* --- Erdal Animation Styles --- */
@@ -275,14 +290,15 @@
 
         <div class="mb-4">
             <h2 class="mb-0 fw-bold text-dark">Market Analytics</h2>
-            <p class="text-muted small">Financial breakdown of recent transfers and top spending clubs.</p>
+            <p class="text-muted small">Financial breakdown, top spenders, and complex market insights.</p>
         </div>
 
         <div class="row">
             <div class="col-lg-4 mb-4">
-                <div class="card card-spenders h-100">
+                
+                <div class="card card-spenders h-auto mb-4">
                     <div class="header-spenders d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="fas fa-crown me-2"></i>Top 10 Spender Clubs</h5>
+                        <h5 class="mb-0"><i class="fas fa-crown me-2"></i>Top 10 Spenders</h5>
                         <i class="fas fa-coins opacity-50"></i>
                     </div>
                     <div class="card-body p-0">
@@ -290,7 +306,7 @@
                             <thead class="table-light small text-uppercase">
                                 <tr>
                                     <th class="ps-3">Club</th>
-                                    <th class="text-end pe-3">Total Spent</th>
+                                    <th class="text-end pe-3">Total</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -299,9 +315,6 @@
                                     <td class="ps-3">
                                         <span class="rank-circle">{{ loop.index }}</span>
                                         <span class="fw-bold small text-dark">{{ club.to_club_name }}</span>
-                                        <div class="text-muted" style="font-size: 10px; margin-left: 32px;">
-                                            {{ club.transfer_count }} transfers
-                                        </div>
                                     </td>
                                     <td class="text-end pe-3">
                                         <span class="money-text text-theme-green">
@@ -310,12 +323,50 @@
                                     </td>
                                 </tr>
                                 {% else %}
-                                <tr><td colspan="2" class="text-center p-3">No data available.</td></tr>
+                                <tr><td colspan="2" class="text-center p-3">No data.</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
                 </div>
+
+                {% if high_rollers %}
+                <div class="card card-high-rollers h-auto">
+                    <div class="header-high-rollers d-flex justify-content-between align-items-center">
+                        <div style="line-height:1.2;">
+                            <h5 class="mb-0"><i class="fas fa-trophy me-2"></i>High Rollers</h5>
+                            <small style="font-size:0.75rem; opacity:0.9;">Above Avg Spending</small>
+                        </div>
+                        <i class="fas fa-chart-pie opacity-50"></i>
+                    </div>
+                    <div class="card-body p-0">
+                        <table class="table table-hover mb-0 align-middle">
+                            <thead class="table-light small text-uppercase">
+                                <tr>
+                                    <th class="ps-3">Club</th>
+                                    <th class="text-end pe-3">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for club in high_rollers %}
+                                <tr>
+                                    <td class="ps-3">
+                                        <span class="fw-bold small text-dark">{{ club.to_club_name }}</span>
+                                        <span class="badge bg-warning text-dark ms-1" style="font-size:9px;">RICH</span>
+                                    </td>
+                                    <td class="text-end pe-3">
+                                        <span class="money-text text-theme-gold">
+                                            {{ "{:,.0f}".format(club.total_spent) }} €
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
             </div>
 
             <div class="col-lg-8 mb-4">
@@ -328,14 +379,14 @@
                         <i class="fas fa-chart-line opacity-50"></i>
                     </div>
                     <div class="card-body p-0">
-                        <div class="table-responsive" style="max-height: 700px; overflow-y: auto;">
+                        <div class="table-responsive" style="max-height: 800px; overflow-y: auto;">
                             <table class="table table-hover mb-0 align-middle small">
                                 <thead class="table-light sticky-top text-uppercase">
                                     <tr>
                                         <th class="ps-3">Date</th>
                                         <th>Player</th>
                                         <th class="text-end">Fee</th>
-                                        <th class="text-end">Market Value</th>
+                                        <th class="text-end">Mkt Value</th>
                                         <th class="text-center pe-3">Verdict</th>
                                     </tr>
                                 </thead>
@@ -404,11 +455,11 @@
             if (widget) {
                 setTimeout(() => {
                     widget.classList.add('active');
-                }, 1000); // 1 saniye sonra gir
+                }, 1000); 
 
                 setTimeout(() => {
                     widget.classList.remove('active');
-                }, 9000); // 8 saniye dur, sonra çık
+                }, 9000); 
             }
         });
     </script>

@@ -572,6 +572,33 @@ def transfer_stats():
         ORDER BY total_spent DESC
         LIMIT 10
     """
+
+   # 3. Complex Stat: "High Roller Clubs"
+    # Logic: Find clubs whose total spending is significant relative to the average.
+    # Multiplied average by 0.2 to include more clubs since top clubs skew the average too high.
+    complex_stats_query = """
+        SELECT 
+            t.to_club_name, 
+            SUM(t.transfer_fee) as total_spent,
+            COUNT(*) as transfer_count
+        FROM transfers t
+        WHERE t.transfer_fee > 0
+        GROUP BY t.to_club_name
+        HAVING total_spent > (
+            SELECT AVG(club_total) * 0.2 
+            FROM (
+                SELECT SUM(transfer_fee) as club_total 
+                FROM transfers 
+                WHERE transfer_fee > 0 
+                GROUP BY to_club_name
+            ) as subquery_table
+        )
+        ORDER BY total_spent DESC
+        LIMIT 5
+    """
+    cursor.execute(complex_stats_query)
+    high_rollers = cursor.fetchall()
+
     cursor.execute(spenders_query)
     top_spenders = cursor.fetchall()
 
@@ -580,5 +607,6 @@ def transfer_stats():
     return render_template(
         'transfer_stats.html', 
         stats=stats_data, 
-        top_spenders=top_spenders
+        top_spenders=top_spenders,
+        high_rollers=high_rollers
     )
